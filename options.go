@@ -11,11 +11,12 @@ import (
 
 // Properties are an event's custom properties as a map, for keys only known at run time,
 // passed to [Client.Track] or [Client.TrackWellKnown] among its options like a [Field]; given
-// more than once, they are merged, later keys winning. Strings, booleans, integers and floats keep their type; time.Time becomes a
-// timestamp and time.Duration a duration string like "1.5s"; json.Number is an integer when it
-// has no fraction; a value implementing encoding.TextMarshaler is sent as its text; other maps,
-// slices and structs are sent as JSON strings. Nil values are omitted, and a value that can't
-// be represented (a func, NaN, a uint64 past the int64 range) is dropped with a warning.
+// more than once, they are merged, later keys winning. Strings, booleans, integers and floats
+// keep their type; time.Time becomes a timestamp and time.Duration a duration, which the server
+// stores as seconds; json.Number is an integer when it has no fraction; a value implementing
+// encoding.TextMarshaler is sent as its text; other maps, slices and structs are sent as JSON
+// strings. Nil values are omitted, and a value that can't be represented (a func, NaN, a uint64
+// past the int64 range) is dropped with a warning.
 type Properties map[string]any
 
 func (p Properties) applyTrack(o *trackOptions) { o.props = merge(o.props, p) }

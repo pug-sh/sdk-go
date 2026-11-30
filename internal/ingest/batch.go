@@ -44,6 +44,17 @@ func (e *PartialSendError) Error() string { return e.Err.Error() }
 
 func (e *PartialSendError) Unwrap() error { return e.Err }
 
+// RefusedError is a Sink's report that the server took a send but refused the chunk's items at
+// Indexes, which no retry can deliver. The Batcher dead-letters only those, with Err.
+type RefusedError struct {
+	Indexes []int
+	Err     error
+}
+
+func (e *RefusedError) Error() string { return e.Err.Error() }
+
+func (e *RefusedError) Unwrap() error { return e.Err }
+
 var (
 	// ErrClosed is reported to OnError for events that arrived after Close or were still
 	// undelivered when it finished.
@@ -275,6 +286,12 @@ func (b *Batcher[T]) flushOnce() {
 	chunks := b.split(batch)
 	for i, chunk := range chunks {
 		err := b.sendChunk(chunk)
+		if r, ok := errors.AsType[*RefusedError](err); ok {
+			refused := refusedItems(r.Indexes, chunk)
+			b.log.Error("server refused "+b.names.Many+"; dropped", b.names.Many, len(refused), "err", r.Err)
+			b.deadLetter(r.Err, refused)
+			continue
+		}
 		if p, ok := errors.AsType[*PartialSendError](err); ok && p.Sent > 0 && p.Sent < len(chunk) {
 			// The delivered prefix is done; only the rest is retried or dead-lettered.
 			chunk = chunk[p.Sent:]
@@ -304,6 +321,18 @@ func (b *Batcher[T]) flushOnce() {
 	b.mu.Lock()
 	b.backoff = false
 	b.mu.Unlock()
+}
+
+// The indexes come from the server, so one outside the chunk refuses nothing rather than panic
+// the sender.
+func refusedItems[T any](indexes []int, chunk []T) []T {
+	out := make([]T, 0, len(indexes))
+	for _, i := range indexes {
+		if i >= 0 && i < len(chunk) {
+			out = append(out, chunk[i])
+		}
+	}
+	return out
 }
 
 func (b *Batcher[T]) split(batch []T) [][]T {

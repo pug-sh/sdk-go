@@ -57,6 +57,12 @@ func strOf(t *testing.T, pv *commonv1.PropertyValue) string {
 	return v.StringValue
 }
 
+func durationOf(seconds int64, nanos int32) *commonv1.PropertyValue {
+	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_DurationValue{
+		DurationValue: &durationpb.Duration{Seconds: seconds, Nanos: nanos},
+	}}
+}
+
 func keys(m map[string]*commonv1.PropertyValue) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -114,6 +120,25 @@ func TestEventFailingValidationIsDropped(t *testing.T) {
 	r := l.find(t, slog.LevelError, "failed validation")
 	if !strings.Contains(r.attrs["violations"].(string), "kind") {
 		t.Errorf("violations = %v", r.attrs["violations"])
+	}
+}
+
+// The server checks each event against IncomingEvent's rules on arrival and drops one that
+// breaks them, so the SDK checks them too and logs why.
+func TestIncomingEventRulesDropTheEvent(t *testing.T) {
+	for _, tc := range []struct{ kind, distinctID, want string }{
+		{"my.custom", "cookieless-abc", "reserved 'cookieless-' prefix"},
+		{"my.custom", "crawler-abc", "reserved 'crawler-' prefix"},
+		{"crawler_request", "user_1", "a crawler_request event needs client"},
+	} {
+		l, log := newLogs()
+		if ev := testBuilder(log).Build(tc.kind, tc.distinctID, nil, Options{}); ev != nil {
+			t.Errorf("%s for %s: want the event dropped", tc.kind, tc.distinctID)
+			continue
+		}
+		if got := l.find(t, slog.LevelError, "failed validation").attrs["violations"].(string); !strings.Contains(got, tc.want) {
+			t.Errorf("%s for %s: violations = %q, want %q", tc.kind, tc.distinctID, got, tc.want)
+		}
 	}
 }
 
@@ -184,6 +209,7 @@ func TestCustomValuesMapByGoType(t *testing.T) {
 	name := "ada"
 	var nilPtr *string
 	ts := time.Date(2026, 5, 17, 4, 30, 0, 0, time.UTC)
+	took := -90 * time.Millisecond
 	ev, l := mustTrack(t, "my.custom", Properties{
 		"float":      float64(10),
 		"float32":    float32(0.5),
@@ -197,7 +223,9 @@ func TestCustomValuesMapByGoType(t *testing.T) {
 		"timePtr":    &ts,
 		"tspb":       timestamppb.New(ts),
 		"duration":   1500 * time.Millisecond,
-		"durpb":      &durationpb.Duration{Seconds: 90},
+		"durPtr":     &took,
+		"durpb":      &durationpb.Duration{Seconds: 1, Nanos: 1_500_000_000},
+		"nilDurpb":   (*durationpb.Duration)(nil),
 		"numInt":     json.Number("42"),
 		"numFloat":   json.Number("4.5"),
 		"text":       textID{'a', 'b'},
@@ -217,8 +245,9 @@ func TestCustomValuesMapByGoType(t *testing.T) {
 		"named":      stringValue(Logger{}, "pro"),
 		"namedInt":   intValue(3),
 		"ptr":        stringValue(Logger{}, "ada"),
-		"duration":   stringValue(Logger{}, "1.5s"),
-		"durpb":      stringValue(Logger{}, "90s"),
+		"duration":   durationOf(1, 500_000_000),
+		"durPtr":     durationOf(0, -90_000_000),
+		"durpb":      durationOf(2, 500_000_000),
 		"numInt":     intValue(42),
 		"numFloat":   doubleValue(4.5),
 		"text":       stringValue(Logger{}, "id-ab"),
@@ -238,7 +267,7 @@ func TestCustomValuesMapByGoType(t *testing.T) {
 			t.Errorf("%s = %v, want %v", key, got, ts)
 		}
 	}
-	for _, key := range []string{"nilPtr", "nil", "nilMap", "panicky"} {
+	for _, key := range []string{"nilPtr", "nil", "nilMap", "nilDurpb", "panicky"} {
 		if _, ok := cp[key]; ok {
 			t.Errorf("%s should be omitted, got %v", key, cp[key])
 		}
@@ -441,29 +470,94 @@ func TestWellKnownStringWithInvalidUTF8IsKept(t *testing.T) {
 	}
 }
 
-func TestWellKnownDurationWireForm(t *testing.T) {
+func TestWellKnownDurationIsSentNormalized(t *testing.T) {
+	took := 1500 * time.Millisecond
 	for _, tc := range []struct {
 		position any
-		want     string
+		want     *commonv1.PropertyValue
 	}{
-		{&durationpb.Duration{}, "0s"},
-		{&durationpb.Duration{Nanos: 500_000_000}, "0.5s"},
-		{&durationpb.Duration{Seconds: 1, Nanos: 5_000_000}, "1.005s"},
-		{&durationpb.Duration{Seconds: 90}, "90s"},
-		{&durationpb.Duration{Seconds: 90, Nanos: 500_000_000}, "90.5s"},
-		{&durationpb.Duration{Seconds: 1, Nanos: -500_000_000}, "0.5s"},
-		{&durationpb.Duration{Seconds: 1, Nanos: 1_000_000_000}, "2s"},
-		{90 * time.Second, "90s"},
-		{1500 * time.Millisecond, "1.5s"},
-		{time.Duration(0), "0s"},
+		{&durationpb.Duration{}, durationOf(0, 0)},
+		{&durationpb.Duration{Nanos: 500_000_000}, durationOf(0, 500_000_000)},
+		{&durationpb.Duration{Seconds: 90, Nanos: 500_000_000}, durationOf(90, 500_000_000)},
+		{&durationpb.Duration{Seconds: 1, Nanos: -500_000_000}, durationOf(0, 500_000_000)},
+		{&durationpb.Duration{Seconds: 1, Nanos: 1_500_000_000}, durationOf(2, 500_000_000)},
+		{&durationpb.Duration{Seconds: 315_576_000_000, Nanos: 999_999_999}, durationOf(315_576_000_000, 999_999_999)},
+		{90 * time.Second, durationOf(90, 0)},
+		{1500 * time.Millisecond, durationOf(1, 500_000_000)},
+		{&took, durationOf(1, 500_000_000)},
+		{time.Duration(0), durationOf(0, 0)},
 	} {
-		t.Run(tc.want, func(t *testing.T) {
-			ev, _ := mustTrack(t, "video_play", Properties{"videoId": "v1", "position": tc.position})
-			if got := strOf(t, ev.GetCustomProperties()["position"]); got != tc.want {
-				t.Errorf("position = %q, want %q", got, tc.want)
-			}
-		})
+		ev, _ := mustTrack(t, "video_play", Properties{"videoId": "v1", "position": tc.position})
+		if got := ev.GetCustomProperties()["position"]; !proto.Equal(got, tc.want) {
+			t.Errorf("%v: position = %v, want %v", tc.position, got, tc.want)
+		}
 	}
+}
+
+func TestWellKnownNilDurationLeavesTheFieldUnset(t *testing.T) {
+	for _, position := range []any{nil, (*time.Duration)(nil), (*durationpb.Duration)(nil)} {
+		ev, _ := mustTrack(t, "video_play", Properties{"videoId": "v1", "position": position})
+		if got, ok := ev.GetCustomProperties()["position"]; ok {
+			t.Errorf("%T: position = %v, want it unset", position, got)
+		}
+	}
+}
+
+// The value sent is a copy, so a caller who reuses its Duration can't change a queued event.
+func TestWellKnownDurationIsCopied(t *testing.T) {
+	position := &durationpb.Duration{Seconds: 90}
+	ev, _ := mustTrack(t, "video_play", Properties{"videoId": "v1", "position": position})
+	position.Seconds = 1
+	if got := ev.GetCustomProperties()["position"]; !proto.Equal(got, durationOf(90, 0)) {
+		t.Errorf("position = %v, want 90s", got)
+	}
+
+	_, log := newLogs()
+	msg := &commoneventsv1.VideoPlayProperties{VideoId: proto.String("v1"), Position: durationpb.New(90 * time.Second)}
+	typed := testBuilder(log).BuildWellKnown("video_play", "user_1", msg.ProtoReflect(), nil, Options{})
+	msg.Position.Seconds = 1
+	if got := typed.GetCustomProperties()["position"]; !proto.Equal(got, durationOf(90, 0)) {
+		t.Errorf("typed position = %v, want 90s", got)
+	}
+}
+
+func TestWellKnownDurationOutOfRangeDropsTheEvent(t *testing.T) {
+	const want = "position: expected a Duration within ±10,000 years"
+	for _, position := range []*durationpb.Duration{{Seconds: 315_576_000_001}, {Seconds: math.MaxInt64, Nanos: 999_999_999}} {
+		ev, l := track(t, "video_play", Properties{"videoId": "v1", "position": position})
+		if ev != nil {
+			t.Fatalf("%v: want the event dropped", position)
+		}
+		if got := l.find(t, slog.LevelError, "invalid properties").attrs["err"]; got != want {
+			t.Errorf("%v: err = %q, want %q", position, got, want)
+		}
+
+		l, log := newLogs()
+		msg := &commoneventsv1.VideoPlayProperties{VideoId: proto.String("v1"), Position: position}
+		if testBuilder(log).BuildWellKnown("video_play", "user_1", msg.ProtoReflect(), nil, Options{}) != nil {
+			t.Fatalf("%v: want the typed event dropped", position)
+		}
+		if got := l.find(t, slog.LevelError, "invalid properties").attrs["err"]; got != want {
+			t.Errorf("%v: typed err = %q, want %q", position, got, want)
+		}
+	}
+}
+
+// protovalidate-go compares a Duration's sum, so 1s less 1.5s fails gte 0s however it's written.
+func TestWellKnownDurationAddingUpBelowZeroFailsValidation(t *testing.T) {
+	position := &durationpb.Duration{Seconds: 1, Nanos: -1_500_000_000}
+	ev, l := track(t, "video_play", Properties{"videoId": "v1", "position": position})
+	if ev != nil {
+		t.Fatal("want the event dropped")
+	}
+	l.find(t, slog.LevelError, "properties failed validation")
+
+	l, log := newLogs()
+	msg := &commoneventsv1.VideoPlayProperties{VideoId: proto.String("v1"), Position: position}
+	if testBuilder(log).BuildWellKnown("video_play", "user_1", msg.ProtoReflect(), nil, Options{}) != nil {
+		t.Fatal("want the typed event dropped")
+	}
+	l.find(t, slog.LevelError, "properties failed validation")
 }
 
 func TestWellKnownDurationRefusals(t *testing.T) {
@@ -691,18 +785,18 @@ func TestScalarConversions(t *testing.T) {
 
 func TestFormatDuration(t *testing.T) {
 	for _, tc := range []struct {
-		seconds int64
-		nanos   int32
-		want    string
+		d    time.Duration
+		want string
 	}{
-		{0, 0, "0s"},
-		{3600, 0, "3600s"},
-		{0, 1, "0.000000001s"},
-		{-1, -500_000_000, "-1.5s"},
-		{math.MaxInt64, 999_999_999, "9223372036854775807.999999999s"},
+		{0, "0s"},
+		{time.Hour, "3600s"},
+		{time.Nanosecond, "0.000000001s"},
+		{-1500 * time.Millisecond, "-1.5s"},
+		{-500 * time.Millisecond, "-0.5s"},
+		{math.MinInt64, "-9223372036.854775808s"},
 	} {
-		if got := formatDuration(tc.seconds, tc.nanos); got != tc.want {
-			t.Errorf("formatDuration(%d, %d) = %q, want %q", tc.seconds, tc.nanos, got, tc.want)
+		if got := FormatDuration(tc.d); got != tc.want {
+			t.Errorf("FormatDuration(%d) = %q, want %q", int64(tc.d), got, tc.want)
 		}
 	}
 }
@@ -716,6 +810,7 @@ func TestCustomValueRefusals(t *testing.T) {
 		"time past year 9999": time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC),
 		"failing MarshalText": failingText{},
 		"bad json.Number":     json.Number("abc"),
+		"Duration past range": &durationpb.Duration{Seconds: -315_576_000_001},
 		"channel":             make(chan int),
 		"unencodable map":     map[string]any{"f": func() {}},
 	} {

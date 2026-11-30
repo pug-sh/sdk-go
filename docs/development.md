@@ -18,7 +18,7 @@ Internal guide for working on `sdk-go`. End-user docs live in the [README](../RE
 Protobuf types are **vendored**, not pulled from a Buf Schema Registry Go module: the generated
 code is committed under `gen/` and imported by the SDK and its users, so `go get` needs nothing
 but the Go module proxy. The `.proto` sources are mirrored under `proto/` from a **pinned** BSR
-commit, the same commit and allowlist as sdk-node. See the `Makefile`:
+commit, with the same allowlist as sdk-node. See the `Makefile`:
 
 | Command             | What it does                                                                                                                           |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,9 +26,9 @@ commit, the same commit and allowlist as sdk-node. See the `Makefile`:
 | `make protos`       | `buf generate` into `gen/`. Offline.                                                                                                      |
 | `make proto-latest` | Print the newest commit on the module's `main` branch (to bump `PROTO_COMMIT`).                                                        |
 
-`PROTO_COMMIT` normally moves in lockstep with sdk-node, sdk-flutter, sdk-android, sdk-ruby and
-sdk-rust. sdk-go moved ahead of them alone to pick up `BatchIdentify` (2026-10-30); they keep the
-older pin until their own bump.
+`PROTO_COMMIT` moves in lockstep across the SDKs: when pug's protos change, Leo
+(`leo-the-pug[bot]`) opens a "Sync protos to <commit>" PR in each SDK repo, skipping one whose own
+branch carries a sync (`skip_protos` in Leo's `leo.yaml`). The pins differ until those PRs merge.
 
 To take a newer schema: run `make proto-latest`, set `PROTO_COMMIT` in the `Makefile`, then
 `make sync-protos && make protos`, run the tests, and review + commit the `proto/` and `gen/`
@@ -88,13 +88,13 @@ The root package is the public API only. Everything between `Track` and the wire
 
 | File                          | Responsibility                                                            |
 | ----------------------------- | ------------------------------------------------------------------------- |
-| `client.go`                   | `Client`, `Options`, `New`, `Kind`: ingestion (`Track`/`TrackWellKnown`/`Identify`) and lifecycle; Connect clients with the `x-api-key` interceptor; the `BatchCreate` sink and the identify sink, which falls back to one `Identify` per item when `BatchIdentify` answers `Unimplemented`. |
+| `client.go`                   | `Client`, `Options`, `New`, `Kind`: ingestion (`Track`/`TrackWellKnown`/`Identify`) and lifecycle; Connect clients with the `x-api-key` interceptor; the `BatchCreate` sink and the identify sink, which falls back to one `Identify` per item when `BatchIdentify` answers `Unimplemented`. Both report the items the server refused as an `ingest.RefusedError`. |
 | `fields.go`                   | `Field` and its constructors (`String`, `Int`, …); the named traits (`Name`, `FirstName`, …). |
 | `options.go`                  | `TrackOption`/`IdentifyOption`, `Properties`, `Traits`, the `With…` options, `Location`. |
 | `reads.go`                    | `Profiles`/`Activity`/`Insights` read facades.                            |
 | `errors.go`                   | `Error`, its per-code sentinels, and its normalization from Connect errors; the `OnError` sentinels. |
 | `doc.go`, `version.go`        | Package docs; SDK version.                                                |
-| `internal/ingest/event.go`    | `Builder`: builds and validates `Event` protos; maps Go values and typed schemas to `PropertyValue`; location. |
+| `internal/ingest/event.go`    | `Builder`: builds `Event` protos and validates them with `IncomingEvent`'s rules, as the server does on arrival; maps Go values and typed schemas to `PropertyValue`; location. |
 | `internal/ingest/batch.go`    | `Batcher[T]`, one per queue (events, identifies): one sender goroutine, flush triggers, retry, dead-letter. |
 | `internal/ingest/wellknown.go`| Well-known event catalog from the proto options.                          |
 | `internal/ingest/countries.go`| ISO 3166-1 alpha-2 set, mirroring the server's `internal/geo`.            |
@@ -124,12 +124,16 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
   strings and keys are repaired with U+FFFD and a non-UTF-8 `distinctID` is rejected.
 - **Types over heuristics.** A Go `float64` is always a double and an integer always an int;
   the whole-number-is-int rule exists in sdk-node only because JavaScript has one number type.
+  Likewise a duration is a `time.Duration` or `*durationpb.Duration`, where sdk-node also reads a
+  plain object of nothing but `seconds` and `nanos` as one.
 - **Properties are options.** Go has no optional parameters and only a final variadic one, so
   `Properties` and `Traits` implement `TrackOption` and `IdentifyOption`: optional like
   sdk-node's `props?`, in any position, and merged when given more than once.
 - **Errors match by code.** `*Error` has an `Is` method and a sentinel per Connect code
   (`ErrNotFound`, …), and `OnError` gets a failed send as an `*Error` where sdk-node passes the
-  raw `ConnectError`, so one `errors.Is` check works for reads and dead letters.
+  raw `ConnectError`, so one `errors.Is` check works for reads and dead letters. The events or
+  identifies the server refused come with an `*Error` matching `ErrInvalidArgument`, the code a
+  server before v0.0.55 refused their whole batch with, where sdk-node passes a `RefusedError`.
 - **Proto-name hint.** Well-known fields are keyed by JSON name, as in sdk-node, but a key that is
   a field's proto name (`product_id`) also logs a did-you-mean warning, as in sdk-python, and
   still goes out as a custom property. Unlike sdk-python, the warning comes before validation, so
@@ -149,10 +153,13 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
 - **Bad session IDs.** A `WithSessionID` that isn't a hyphenated UUID is ignored with a warning,
   and the event keeps the client's session instead of being dropped.
 
-**Porting:** sdk-ruby, sdk-rust and sdk-python (once it exists) copy this design, so the queued
-`Identify`, `BatchIdentify` with its `Unimplemented` fallback, and `OnError`'s `Undelivered` need
-porting to them. `Kind` and typed fields are Go idioms; those SDKs would get the same safety their
-own way (keyword arguments, say).
+**Porting:** sdk-ruby, sdk-rust and sdk-python copy this design. None of them yet sends durations
+as `duration_value`, validates events with `IncomingEvent`'s rules, or passes refused events to
+`OnError` (sdk-rust only logs refused events and identifies; sdk-python passes refused
+identifies), so those need porting. Their `Track` checks only the `cookieless-` prefix by hand,
+so a `crawler-` distinct ID gets through until it validates with `IncomingEvent`'s rules; their
+`Identify` refuses both prefixes once their protos are synced. `Kind` and typed fields are Go
+idioms; those SDKs would get the same safety their own way (keyword arguments, say).
 
 ## Testing notes
 

@@ -171,6 +171,7 @@ type fakeProfilesSDK struct {
 	reqs          []*sdkprofilesv1.IdentifyRequest
 	err           error
 	batches       [][]*sdkprofilesv1.IdentifyRequest
+	batchRes      *sdkprofilesv1.BatchIdentifyResponse
 	batchErr      error
 	batchAttempts int
 	// identifyDelay makes each Identify call take this long, or fail as the Connect client does
@@ -186,7 +187,11 @@ func (f *fakeProfilesSDK) BatchIdentify(_ context.Context, req *connect.Request[
 		return nil, f.batchErr
 	}
 	f.batches = append(f.batches, req.Msg.GetIdentifies())
-	return connect.NewResponse(&sdkprofilesv1.BatchIdentifyResponse{}), nil
+	res := f.batchRes
+	if res == nil {
+		res = &sdkprofilesv1.BatchIdentifyResponse{}
+	}
+	return connect.NewResponse(res), nil
 }
 
 func (f *fakeProfilesSDK) batchCalls() [][]*sdkprofilesv1.IdentifyRequest {

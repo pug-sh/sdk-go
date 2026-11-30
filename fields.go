@@ -17,8 +17,7 @@ type Field struct {
 func (f Field) applyTrack(o *trackOptions) { o.props = merge(o.props, Properties{f.key: f.value}) }
 
 func (f Field) applyIdentify(o *identifyOptions) {
-	// encoding/json would write a Duration as nanoseconds; a trait gets the same "1.5s" an
-	// event property does.
+	// encoding/json would write a Duration as nanoseconds.
 	if d, ok := f.value.(time.Duration); ok {
 		o.traits = merge(o.traits, Traits{f.key: ingest.FormatDuration(d)})
 		return
@@ -83,7 +82,9 @@ func Bool(key string, value bool) Field { return Field{key, value} }
 // Time is a timestamp property.
 func Time(key string, value time.Time) Field { return Field{key, value} }
 
-// Duration is a duration property, sent as a string such as "1.5s".
+// Duration is a duration property or trait. As a property it is stored as a number of seconds,
+// and a self-hosted server and events worker must be at v0.0.65 or later to accept it; as a trait
+// it is text such as "1.5s".
 func Duration(key string, value time.Duration) Field { return Field{key, value} }
 
 // Any is a property of any other type, mapped by its Go type as a Properties value is.
