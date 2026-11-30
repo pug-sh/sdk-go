@@ -247,6 +247,37 @@ func TestBatchDeadLettersOnlyTheUndeliveredRemainder(t *testing.T) {
 	})
 }
 
+// The server kept the rest of a chunk it refused items of, so nothing is retried, and the next
+// chunk still goes out.
+func TestBatchDeadLettersOnlyTheRefusedItems(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		perm := connect.NewError(connect.CodeInvalidArgument, errors.New("refused"))
+		s := &fakeSink{fail: func(_ context.Context, call int, _ []*eventsv1.Event) error {
+			if call == 1 {
+				return &RefusedError{Indexes: []int{1, -1, 2}, Err: perm}
+			}
+			return nil
+		}}
+		b, dl, l := newTestBatcher(s, BatchConfig{MaxSize: 2, MaxWait: 10 * time.Second})
+		defer b.Close(t.Context())
+		for i := 1; i <= 4; i++ {
+			b.Enqueue(ev(i))
+		}
+		_ = b.Flush(t.Context())
+		_ = b.Flush(t.Context())
+		if got := dl.all(); len(got) != 1 || got[0].ids != "2" || !errors.Is(got[0].err, perm) {
+			t.Errorf("dead letters = %v, want 2 with the refusal's error", got)
+		}
+		wantBatches(t, s, "3,4")
+		if n := s.callCount(); n != 2 {
+			t.Errorf("sent %d times, want 2 and no retry", n)
+		}
+		if got := l.find(t, slog.LevelError, "server refused events; dropped").attrs["events"]; got != int64(1) {
+			t.Errorf("events = %v", got)
+		}
+	})
+}
+
 func TestBatchDropsOldestOnOverflow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := &fakeSink{}

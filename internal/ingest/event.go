@@ -111,7 +111,9 @@ func (b Builder) BuildWellKnown(kind, distinctID string, msg protoreflect.Messag
 		return nil
 	}
 	custom := make(map[string]*commonv1.PropertyValue, fields.Len()+len(extras))
-	knownProperties(log, msg, custom)
+	if !knownProperties(log, kind, msg, custom) {
+		return nil
+	}
 	rest := make(Properties, len(extras))
 	for k, v := range extras {
 		if fields.ByJSONName(k) != nil {
@@ -154,7 +156,9 @@ func (b Builder) newEvent(kind, distinctID, source string, custom map[string]*co
 		OccurTime:        occurTime(log, o),
 		SessionId:        proto.String(session),
 	}
-	if err := protovalidate.GlobalValidator.Validate(ev); err != nil {
+	// IncomingEvent is never sent: it adds the rules the server checks each event against on
+	// arrival, such as the reserved distinct_id prefixes, to Event's own.
+	if err := protovalidate.GlobalValidator.Validate(&eventsv1.IncomingEvent{Event: ev}); err != nil {
 		log.Error("event dropped: failed validation", "kind", kind, "source", source, "violations", Violations(err))
 		return nil
 	}
@@ -204,15 +208,13 @@ func wellKnownProperties(log Logger, kind string, msg protoreflect.Message, prop
 		case errors.Is(err, errUnsupportedField):
 			log.Warn("unsupported well-known field type; skipping", "field", fd.FullName(), "type", fd.Kind())
 		case err != nil:
-			log.Error("event dropped: invalid properties",
-				"kind", kind, "schema", md.FullName(), "err", fd.JSONName()+": "+err.Error())
+			invalidProperty(log, kind, fd, err)
 			return false
 		}
 	}
-	if !validProperties(log, kind, msg.Interface()) {
+	if !validProperties(log, kind, msg.Interface()) || !knownProperties(log, kind, msg, out) {
 		return false
 	}
-	knownProperties(log, msg, out)
 	extras := make(Properties, len(props))
 	for k, v := range props {
 		if fields.ByJSONName(k) == nil {
@@ -239,48 +241,60 @@ func validSessionID(id string) bool {
 	return len(id) == 36 && uuid.Validate(id) == nil
 }
 
-func knownProperties(log Logger, msg protoreflect.Message, out map[string]*commonv1.PropertyValue) {
+func invalidProperty(log Logger, kind string, fd protoreflect.FieldDescriptor, err error) {
+	log.Error("event dropped: invalid properties",
+		"kind", kind, "schema", fd.ContainingMessage().FullName(), "err", fd.JSONName()+": "+err.Error())
+}
+
+func knownProperties(log Logger, kind string, msg protoreflect.Message, out map[string]*commonv1.PropertyValue) bool {
 	fields := msg.Descriptor().Fields()
 	for i := range fields.Len() {
 		fd := fields.Get(i)
 		if !msg.Has(fd) {
 			continue
 		}
-		if pv := knownValue(log, fd, msg.Get(fd)); pv != nil {
-			out[fd.JSONName()] = pv
-		} else {
+		pv, err := knownValue(log, fd, msg.Get(fd))
+		switch {
+		case err != nil:
+			invalidProperty(log, kind, fd, err)
+			return false
+		case pv == nil:
 			log.Warn("unsupported well-known field type; skipping", "field", fd.FullName(), "type", fd.Kind())
+		default:
+			out[fd.JSONName()] = pv
 		}
 	}
+	return true
 }
 
-func knownValue(log Logger, fd protoreflect.FieldDescriptor, v protoreflect.Value) *commonv1.PropertyValue {
+// A nil result with a nil error means the field's type has no property form.
+func knownValue(log Logger, fd protoreflect.FieldDescriptor, v protoreflect.Value) (*commonv1.PropertyValue, error) {
 	if fd.IsList() || fd.IsMap() {
-		return nil
+		return nil, nil
 	}
 	switch fd.Kind() {
 	case protoreflect.StringKind:
-		return stringValue(log, v.String())
+		return stringValue(log, v.String()), nil
 	case protoreflect.BoolKind:
-		return boolValue(v.Bool())
+		return boolValue(v.Bool()), nil
 	case protoreflect.DoubleKind, protoreflect.FloatKind:
-		return doubleValue(v.Float())
+		return doubleValue(v.Float()), nil
 	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
 		protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
-		return intValue(v.Int())
+		return intValue(v.Int()), nil
 	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind, protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
 		if u := v.Uint(); u <= math.MaxInt64 {
-			return intValue(int64(u))
+			return intValue(int64(u)), nil
 		}
 	case protoreflect.MessageKind:
 		if fd.Message().FullName() == durationName {
 			d := v.Message()
 			f := d.Descriptor().Fields()
-			return stringValue(log, formatDuration(d.Get(f.ByName("seconds")).Int(), int32(d.Get(f.ByName("nanos")).Int())))
+			return durationValue(d.Get(f.ByName("seconds")).Int(), int32(d.Get(f.ByName("nanos")).Int()))
 		}
 	default:
 	}
-	return nil
+	return nil, nil
 }
 
 // Neither the message nor protovalidate type-checks values, so a wrong type is refused here
@@ -325,7 +339,7 @@ func toDuration(v any) (*durationpb.Duration, error) {
 		if d == nil {
 			return nil, nil
 		}
-		return d, nil
+		return normalizeDuration(d.GetSeconds(), d.GetNanos())
 	}
 	return nil, fmt.Errorf("expected a Duration (time.Duration or *durationpb.Duration), got %T", v)
 }
@@ -479,7 +493,7 @@ func customValue(log Logger, v any) (*commonv1.PropertyValue, error) {
 		}
 		return timeValue(*v)
 	case time.Duration:
-		return stringValue(log, FormatDuration(v)), nil
+		return durationValue(int64(v/time.Second), int32(v%time.Second))
 	case json.Number:
 		return numberValue(v)
 	case *timestamppb.Timestamp:
@@ -491,7 +505,7 @@ func customValue(log Logger, v any) (*commonv1.PropertyValue, error) {
 		if v == nil {
 			return nil, nil
 		}
-		return stringValue(log, formatDuration(v.GetSeconds(), v.GetNanos())), nil
+		return durationValue(v.GetSeconds(), v.GetNanos())
 	}
 	rv, ok := indirect(v)
 	if !ok {
@@ -650,24 +664,51 @@ func boolValue(b bool) *commonv1.PropertyValue {
 	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_BoolValue{BoolValue: b}}
 }
 
-// FormatDuration renders d in options.proto's wire form for a Duration, such as "1.5s".
+// The value is a new Duration, so a queued event shares nothing with the caller's.
+func durationValue(seconds int64, nanos int32) (*commonv1.PropertyValue, error) {
+	d, err := normalizeDuration(seconds, nanos)
+	if err != nil {
+		return nil, err
+	}
+	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_DurationValue{DurationValue: d}}, nil
+}
+
+var (
+	nanosPerSecond = big.NewInt(1e9)
+	// maxDurationNanos is the end of google.protobuf.Duration's valid range, about 10,000 years.
+	maxDurationNanos = new(big.Int).Add(new(big.Int).Mul(big.NewInt(315_576_000_000), nanosPerSecond), big.NewInt(999_999_999))
+
+	errDurationRange = errors.New("expected a Duration within ±10,000 years")
+)
+
+// normalizeDuration returns the Duration that seconds and nanos add up to, its nanos within a
+// second and of the seconds' sign, as the other SDKs send it.
+func normalizeDuration(seconds int64, nanos int32) (*durationpb.Duration, error) {
+	total := new(big.Int).Mul(big.NewInt(seconds), nanosPerSecond)
+	total.Add(total, big.NewInt(int64(nanos)))
+	if total.CmpAbs(maxDurationNanos) > 0 {
+		return nil, errDurationRange
+	}
+	s, n := new(big.Int).QuoRem(total, nanosPerSecond, new(big.Int))
+	return &durationpb.Duration{Seconds: s.Int64(), Nanos: int32(n.Int64())}, nil
+}
+
+// FormatDuration renders d as text such as "1.5s", the form a Duration trait takes.
 func FormatDuration(d time.Duration) string {
 	return formatDuration(int64(d/time.Second), int32(d%time.Second))
 }
 
-// formatDuration renders options.proto's wire form for a Duration, "1.5s", rather than
-// protojson's "1.500s". Summing first fixes nanos that are out of range or signed against the
-// seconds.
+// formatDuration renders "1.5s" rather than protojson's "1.500s". Summing first fixes nanos that
+// are out of range or signed against the seconds.
 func formatDuration(seconds int64, nanos int32) string {
-	billion := big.NewInt(1e9)
-	total := new(big.Int).Mul(big.NewInt(seconds), billion)
+	total := new(big.Int).Mul(big.NewInt(seconds), nanosPerSecond)
 	total.Add(total, big.NewInt(int64(nanos)))
 	sign := ""
 	if total.Sign() < 0 {
 		sign = "-"
 		total.Neg(total)
 	}
-	whole, frac := new(big.Int).QuoRem(total, billion, new(big.Int))
+	whole, frac := new(big.Int).QuoRem(total, nanosPerSecond, new(big.Int))
 	fraction := strings.TrimRight(fmt.Sprintf("%09d", frac.Int64()), "0")
 	if fraction != "" {
 		fraction = "." + fraction

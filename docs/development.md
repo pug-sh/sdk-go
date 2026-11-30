@@ -88,13 +88,13 @@ The root package is the public API only. Everything between `Track` and the wire
 
 | File                          | Responsibility                                                            |
 | ----------------------------- | ------------------------------------------------------------------------- |
-| `client.go`                   | `Client`, `Options`, `New`, `Kind`: ingestion (`Track`/`TrackWellKnown`/`Identify`) and lifecycle; Connect clients with the `x-api-key` interceptor; the `BatchCreate` sink and the identify sink, which falls back to one `Identify` per item when `BatchIdentify` answers `Unimplemented`. |
+| `client.go`                   | `Client`, `Options`, `New`, `Kind`: ingestion (`Track`/`TrackWellKnown`/`Identify`) and lifecycle; Connect clients with the `x-api-key` interceptor; the `BatchCreate` sink and the identify sink, which falls back to one `Identify` per item when `BatchIdentify` answers `Unimplemented`. Both report the items the server refused as an `ingest.RefusedError`. |
 | `fields.go`                   | `Field` and its constructors (`String`, `Int`, …); the named traits (`Name`, `FirstName`, …). |
 | `options.go`                  | `TrackOption`/`IdentifyOption`, `Properties`, `Traits`, the `With…` options, `Location`. |
 | `reads.go`                    | `Profiles`/`Activity`/`Insights` read facades.                            |
 | `errors.go`                   | `Error`, its per-code sentinels, and its normalization from Connect errors; the `OnError` sentinels. |
 | `doc.go`, `version.go`        | Package docs; SDK version.                                                |
-| `internal/ingest/event.go`    | `Builder`: builds and validates `Event` protos; maps Go values and typed schemas to `PropertyValue`; location. |
+| `internal/ingest/event.go`    | `Builder`: builds `Event` protos and validates them with `IncomingEvent`'s rules, as the server does on arrival; maps Go values and typed schemas to `PropertyValue`; location. |
 | `internal/ingest/batch.go`    | `Batcher[T]`, one per queue (events, identifies): one sender goroutine, flush triggers, retry, dead-letter. |
 | `internal/ingest/wellknown.go`| Well-known event catalog from the proto options.                          |
 | `internal/ingest/countries.go`| ISO 3166-1 alpha-2 set, mirroring the server's `internal/geo`.            |
@@ -124,12 +124,16 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
   strings and keys are repaired with U+FFFD and a non-UTF-8 `distinctID` is rejected.
 - **Types over heuristics.** A Go `float64` is always a double and an integer always an int;
   the whole-number-is-int rule exists in sdk-node only because JavaScript has one number type.
+  Likewise a duration is a `time.Duration` or `*durationpb.Duration`, where sdk-node also reads a
+  plain object of nothing but `seconds` and `nanos` as one.
 - **Properties are options.** Go has no optional parameters and only a final variadic one, so
   `Properties` and `Traits` implement `TrackOption` and `IdentifyOption`: optional like
   sdk-node's `props?`, in any position, and merged when given more than once.
 - **Errors match by code.** `*Error` has an `Is` method and a sentinel per Connect code
   (`ErrNotFound`, …), and `OnError` gets a failed send as an `*Error` where sdk-node passes the
-  raw `ConnectError`, so one `errors.Is` check works for reads and dead letters.
+  raw `ConnectError`, so one `errors.Is` check works for reads and dead letters. The events or
+  identifies the server refused come with an `*Error` matching `ErrInvalidArgument`, the code a
+  server before v0.0.55 refused their whole batch with, where sdk-node passes a `RefusedError`.
 - **Proto-name hint.** Well-known fields are keyed by JSON name, as in sdk-node, but a key that is
   a field's proto name (`product_id`) also logs a did-you-mean warning, as in sdk-python, and
   still goes out as a custom property. Unlike sdk-python, the warning comes before validation, so
@@ -151,8 +155,10 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
 
 **Porting:** sdk-ruby, sdk-rust and sdk-python (once it exists) copy this design, so the queued
 `Identify`, `BatchIdentify` with its `Unimplemented` fallback, and `OnError`'s `Undelivered` need
-porting to them. `Kind` and typed fields are Go idioms; those SDKs would get the same safety their
-own way (keyword arguments, say).
+porting to them. So do durations sent as `duration_value`, events validated with
+`IncomingEvent`'s rules, and the refused events and identifies passed to `OnError`. `Kind` and
+typed fields are Go idioms; those SDKs would get the same safety their own way (keyword
+arguments, say).
 
 ## Testing notes
 

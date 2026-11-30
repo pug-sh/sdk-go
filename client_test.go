@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,10 +17,12 @@ import (
 	commoneventsv1 "github.com/pug-sh/sdk-go/gen/common/events/v1"
 	commonv1 "github.com/pug-sh/sdk-go/gen/common/v1"
 	eventsv1 "github.com/pug-sh/sdk-go/gen/sdk/events/v1"
+	sdkprofilesv1 "github.com/pug-sh/sdk-go/gen/sdk/profiles/v1"
 	activityv1 "github.com/pug-sh/sdk-go/gen/shared/activity/v1"
 	"github.com/pug-sh/sdk-go/gen/shared/activity/v1/activityv1connect"
 	profilesv1 "github.com/pug-sh/sdk-go/gen/shared/profiles/v1"
 	"github.com/pug-sh/sdk-go/gen/shared/profiles/v1/profilesv1connect"
+	"github.com/pug-sh/sdk-go/internal/ingest"
 )
 
 func TestNewValidatesOptions(t *testing.T) {
@@ -66,7 +70,6 @@ func TestCloseOnAnEmptyBuffer(t *testing.T) {
 func TestTrackDropsBadDistinctIDs(t *testing.T) {
 	for _, tc := range []struct{ id, want string }{
 		{"", "non-empty distinctID"},
-		{"cookieless-abc", "reserved 'cookieless-' prefix"},
 		{"user\xff", "valid UTF-8"},
 	} {
 		events := &fakeEvents{}
@@ -76,6 +79,27 @@ func TestTrackDropsBadDistinctIDs(t *testing.T) {
 		l.find(t, slog.LevelError, tc.want)
 		if sent := events.sent(); len(sent) != 0 {
 			t.Errorf("%q: sent %v", tc.id, sent)
+		}
+	}
+}
+
+func TestTrackDropsReservedDistinctIDs(t *testing.T) {
+	for _, prefix := range []string{"cookieless-", "crawler-"} {
+		events := &fakeEvents{}
+		c, l := newTestClient(t, rpcClients{events: events}, Options{})
+		c.Track(prefix+"abc", "my.custom")
+		c.TrackWellKnown(prefix+"abc", &commoneventsv1.FeatureUsedProperties{FeatureId: proto.String("x")})
+		_ = c.Flush(t.Context())
+		for _, r := range l.at(slog.LevelError) {
+			if !strings.Contains(r.attrs["violations"].(string), "reserved '"+prefix+"' prefix") {
+				t.Errorf("%s: log = %v", prefix, r)
+			}
+		}
+		if n := len(l.at(slog.LevelError)); n != 2 {
+			t.Errorf("%s: logged %d errors, want 2: %v", prefix, n, l.records)
+		}
+		if sent := events.sent(); len(sent) != 0 {
+			t.Errorf("%s: sent %v", prefix, sent)
 		}
 	}
 }
@@ -291,6 +315,61 @@ func TestServerDroppedEventsAreLogged(t *testing.T) {
 	}
 }
 
+func TestServerRefusedEventsGoToOnErrorWithoutRetry(t *testing.T) {
+	events := &fakeEvents{res: &eventsv1.BatchCreateResponse{
+		Accepted:        proto.Uint32(1),
+		Dropped:         proto.Uint32(2),
+		DroppedByReason: map[string]uint32{"invalid_event": 1, "salt_unavailable": 1},
+		InvalidEvents:   []*eventsv1.InvalidEvent{{Index: proto.Uint32(1), Violations: []string{"event.kind: too long", "event: nope"}}},
+	}}
+	dl := &deadLetters{}
+	c, l := newTestClient(t, rpcClients{events: events}, Options{OnError: dl.record})
+	c.Track("user_1", "first")
+	c.Track("user_1", "second")
+	c.Track("user_1", "third")
+	_ = c.Flush(t.Context())
+	_ = c.Flush(t.Context())
+	sent := events.sent()
+	if len(sent) != 3 {
+		t.Fatalf("sent %d events, want one batch of 3 and no retry", len(sent))
+	}
+	got := dl.all()
+	if len(got) != 1 || got[0].ids != sent[1].GetEventId() {
+		t.Fatalf("dead letters = %v, want the second event", got)
+	}
+	const want = `pug: invalid_argument: server refused 1 of 3 events: "second": event.kind: too long; event: nope`
+	if !errors.Is(got[0].err, ErrInvalidArgument) || got[0].err.Error() != want {
+		t.Errorf("err = %v, want %q", got[0].err, want)
+	}
+	if r := l.find(t, slog.LevelWarn, "server dropped events"); r.attrs["dropped"] != uint64(2) {
+		t.Errorf("log = %v", r)
+	}
+	if r := l.find(t, slog.LevelError, "server refused events"); r.attrs["events"] != int64(1) {
+		t.Errorf("log = %v", r)
+	}
+}
+
+func TestServerRefusalNamesTheFirstThree(t *testing.T) {
+	var invalid []*eventsv1.InvalidEvent
+	for _, i := range []uint32{0, 2, 3, 4, 5, 9} {
+		invalid = append(invalid, &eventsv1.InvalidEvent{Index: proto.Uint32(i), Violations: []string{"bad"}})
+	}
+	err := refused(invalid, 6, "events", func(i int) string { return strconv.Itoa(i) })
+	rerr, ok := errors.AsType[*ingest.RefusedError](err)
+	if !ok {
+		t.Fatalf("err = %#v, want an *ingest.RefusedError", err)
+	}
+	if !slices.Equal(rerr.Indexes, []int{0, 2, 3, 4, 5}) {
+		t.Errorf("indexes = %v, want the five within the chunk", rerr.Indexes)
+	}
+	if want := "server refused 5 of 6 events: 0: bad | 2: bad | 3: bad | and 2 more"; connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("err = %v, want invalid_argument ending %q", err, want)
+	}
+	if err := refused([]*eventsv1.InvalidEvent{}, 6, "events", strconv.Itoa); err != nil {
+		t.Errorf("no invalid events: err = %v, want nil", err)
+	}
+}
+
 func TestIdentifySendsTheRequest(t *testing.T) {
 	sdk := &fakeProfilesSDK{}
 	c, _ := newTestClient(t, rpcClients{profilesSDK: sdk}, Options{})
@@ -346,6 +425,7 @@ func TestIdentifyRefusesBadInputWithoutDialing(t *testing.T) {
 		{"empty external id", "", nil, "non-empty externalID"},
 		{"anonymous id without anon-", "user_1", []IdentifyOption{WithAnonymousID("nope")}, "invalid identify request"},
 		{"reserved prefix", "cookieless-abc", nil, "invalid identify request"},
+		{"NUL in external id", "user\x00", nil, "invalid identify request"},
 		{"long device id", "user_1", []IdentifyOption{WithDeviceID(strings.Repeat("d", 37))}, "invalid identify request"},
 		{"invalid UTF-8", "user\xff", nil, "valid UTF-8"},
 		{"func trait", "user_1", []IdentifyOption{Traits{"f": func() {}}}, "JSON-serializable"},
@@ -364,10 +444,12 @@ func TestIdentifyRefusesBadInputWithoutDialing(t *testing.T) {
 }
 
 func TestIdentifyNamesTheReservedPrefix(t *testing.T) {
-	c, l := newTestClient(t, rpcClients{}, Options{})
-	c.Identify("cookieless-abc")
-	if got := l.find(t, slog.LevelError, "invalid identify request").attrs["violations"].(string); !strings.Contains(got, "reserved 'cookieless-' prefix") {
-		t.Errorf("violations = %q", got)
+	for _, prefix := range []string{"cookieless-", "crawler-"} {
+		c, l := newTestClient(t, rpcClients{}, Options{})
+		c.Identify(prefix + "abc")
+		if got := l.find(t, slog.LevelError, "invalid identify request").attrs["violations"].(string); !strings.Contains(got, "reserved '"+prefix+"' prefix") {
+			t.Errorf("violations = %q", got)
+		}
 	}
 }
 
@@ -444,6 +526,29 @@ func TestOnErrorReceivesUndeliverableIdentifies(t *testing.T) {
 	got := dl.all()
 	if len(got) != 1 || connect.CodeOf(got[0].err) != connect.CodeInvalidArgument || got[0].identifies != "user_1" || got[0].ids != "" {
 		t.Errorf("dead letters = %v", got)
+	}
+}
+
+func TestServerRefusedIdentifiesGoToOnErrorWithoutRetry(t *testing.T) {
+	sdk := &fakeProfilesSDK{batchRes: &sdkprofilesv1.BatchIdentifyResponse{
+		Accepted:          proto.Uint32(1),
+		InvalidIdentifies: []*sdkprofilesv1.InvalidIdentify{{Index: proto.Uint32(0), Violations: []string{"traits: bad"}}},
+	}}
+	dl := &deadLetters{}
+	c, _ := newTestClient(t, rpcClients{profilesSDK: sdk}, Options{OnError: dl.record})
+	c.Identify("user_1")
+	c.Identify("user_2")
+	_ = c.Flush(t.Context())
+	_ = c.Flush(t.Context())
+	if n := sdk.attempts(); n != 1 {
+		t.Errorf("BatchIdentify called %d times, want once", n)
+	}
+	got := dl.all()
+	if len(got) != 1 || got[0].identifies != "user_1" || !errors.Is(got[0].err, ErrInvalidArgument) {
+		t.Fatalf("dead letters = %v, want user_1 matching ErrInvalidArgument", got)
+	}
+	if want := `server refused 1 of 2 identifies: "user_1": traits: bad`; !strings.HasSuffix(got[0].err.Error(), want) {
+		t.Errorf("err = %v, want it to end %q", got[0].err, want)
 	}
 }
 

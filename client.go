@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -36,7 +37,9 @@ import (
 const (
 	defaultEndpoint = "https://api.pugs.dev"
 	defaultTimeout  = 10 * time.Second
-	reservedPrefix  = "cookieless-"
+	// maxRefusedNamed is how many refused items an error names with their violations, as in
+	// sdk-node.
+	maxRefusedNamed = 3
 )
 
 // Options configures a [Client]. Only APIKey is required.
@@ -48,7 +51,7 @@ type Options struct {
 	// Batch tunes the ingestion buffer.
 	Batch BatchConfig
 	// OnError receives queued events and identifies that could not be delivered: a permanent
-	// send failure, a queue overflow, or ones still undelivered at Close.
+	// send failure, ones the server refused, a queue overflow, or ones still undelivered at Close.
 	OnError OnError
 	// Logger receives the SDK's warnings and errors. Defaults to slog.Default().
 	Logger *slog.Logger
@@ -74,8 +77,11 @@ type BatchConfig struct {
 
 // OnError is a dead-letter hook for queued events and identifies that could not be delivered.
 // err matches [ErrQueueOverflow] or [ErrClosed] under [errors.Is], or is an [*Error] for a
-// failed send. It runs on the goroutine that called Track or Identify or on a background
-// sender, so it must be safe for concurrent use, return promptly, and not call Flush or Close.
+// failed send. Events or identifies the server refused for breaking a validation rule, while it
+// kept the rest of their batch, come with an [*Error] matching [ErrInvalidArgument] that names
+// the first three and the rules they broke. It runs on the goroutine that called Track or
+// Identify or on a background sender, so it must be safe for concurrent use, return promptly,
+// and not call Flush or Close.
 type OnError func(err error, lost Undelivered)
 
 // Undelivered is what one failure lost. Either slice may be empty.
@@ -221,9 +227,6 @@ func (c *Client) accept(distinctID, kind string) bool {
 		c.log.Warn("Track called after Close; event dropped", "kind", kind)
 	case distinctID == "":
 		c.log.Error("Track requires a non-empty distinctID", "kind", kind)
-	// The server rejects a whole batch over one such id, taking other users' events with it.
-	case strings.HasPrefix(distinctID, reservedPrefix):
-		c.log.Error("Track distinctID must not start with the reserved 'cookieless-' prefix", "kind", kind)
 	// protobuf-go refuses to marshal a string that isn't UTF-8, which would fail the whole
 	// batch.
 	case !utf8.ValidString(distinctID):
@@ -418,11 +421,45 @@ func (s eventSink) Send(ctx context.Context, events []*eventsv1.Event) error {
 	if err != nil {
 		return err
 	}
-	// A refused event isn't an RPC error, so this is the only sign it was lost.
-	if dropped := res.Msg.GetDropped(); dropped > 0 {
+	invalid := res.Msg.GetInvalidEvents()
+	// A dropped event isn't an RPC error. The server names only the invalid ones, which go to
+	// OnError, so this is the only sign of the rest.
+	if dropped := res.Msg.GetDropped(); int(dropped) > len(invalid) {
 		s.log.Warn("server dropped events", "dropped", dropped, "sent", len(events), "reasons", res.Msg.GetDroppedByReason())
 	}
-	return nil
+	return refused(invalid, len(events), "events", func(i int) string { return strconv.Quote(events[i].GetKind()) })
+}
+
+type invalidItem interface {
+	GetIndex() uint32
+	GetViolations() []string
+}
+
+// refused reports the items of a sent chunk of n that the server refused for breaking a
+// validation rule, naming the first few with the rules they broke. A retry would be refused
+// again. They reach OnError as InvalidArgument, the code a server before v0.0.55 refused their
+// whole batch with.
+func refused[I invalidItem](invalid []I, n int, items string, name func(int) string) error {
+	var indexes []int
+	var named []string
+	for _, item := range invalid {
+		if item.GetIndex() >= uint32(n) {
+			continue
+		}
+		i := int(item.GetIndex())
+		indexes = append(indexes, i)
+		if len(named) < maxRefusedNamed {
+			named = append(named, name(i)+": "+strings.Join(item.GetViolations(), "; "))
+		}
+	}
+	if len(indexes) == 0 {
+		return nil
+	}
+	if more := len(indexes) - len(named); more > 0 {
+		named = append(named, fmt.Sprintf("and %d more", more))
+	}
+	err := fmt.Errorf("server refused %d of %d %s: %s", len(indexes), n, items, strings.Join(named, " | "))
+	return &ingest.RefusedError{Indexes: indexes, Err: connect.NewError(connect.CodeInvalidArgument, err)}
 }
 
 // identifySink sends queued identifies with BatchIdentify, or with one Identify call each on a
@@ -435,11 +472,14 @@ type identifySink struct {
 
 func (s *identifySink) Send(ctx context.Context, items []*Identify) error {
 	if !s.unbatched.Load() {
-		_, err := s.client.BatchIdentify(ctx, connect.NewRequest(&sdkprofilesv1.BatchIdentifyRequest{Identifies: items}))
+		res, err := s.client.BatchIdentify(ctx, connect.NewRequest(&sdkprofilesv1.BatchIdentifyRequest{Identifies: items}))
+		switch {
+		case err == nil:
+			return refused(res.Msg.GetInvalidIdentifies(), len(items), "identifies", func(i int) string { return strconv.Quote(items[i].GetExternalId()) })
 		// A server without the route answers 404, which Connect reads as Unimplemented. This has
 		// to be caught here: the batcher treats Unimplemented as permanent and would drop the
 		// identifies.
-		if connect.CodeOf(err) != connect.CodeUnimplemented {
+		case connect.CodeOf(err) != connect.CodeUnimplemented:
 			return err
 		}
 		if s.unbatched.CompareAndSwap(false, true) {

@@ -77,6 +77,10 @@ err = client.Close(ctx)
   retries after `MaxWait`; a permanent one (a fixed set of client-error codes, plus any
   non-transport error) dead-letters them via `OnError`. `Close` drains and reports anything still
   undelivered through `OnError`, which covers both events and identifies.
+- **The server checks each event and identify on its own.** It refuses one that breaks a rule
+  and keeps the rest of the batch. The refused ones go to `OnError`, without retry, with a
+  `*pug.Error` matching `pug.ErrInvalidArgument` that names the first three and the rules they
+  broke. A server before v0.0.55 refuses the whole batch instead.
 - **Reads are request/response and return errors** (`*pug.Error`): they run in your control
   flow, so you own retry. They are not auto-retried. Your `ctx` deadline bounds them; without
   one, `Timeout` (10s) does.
@@ -127,15 +131,15 @@ so it must be safe for concurrent use, return promptly, and not call `Flush` or 
 
 Properties and traits are typed fields, passed in the same list as the call's options:
 
-| Field                                     | Event property                     | Trait              |
-| ----------------------------------------- | ---------------------------------- | ------------------ |
-| `pug.String(key, v)`                      | string                             | string             |
-| `pug.Int(key, v)` (any integer type)      | int                                | number             |
-| `pug.Float(key, v)`                       | double                             | number             |
-| `pug.Bool(key, v)`                        | bool                               | bool               |
-| `pug.Time(key, v)`                        | timestamp                          | RFC 3339 string    |
-| `pug.Duration(key, v)`                    | duration string, e.g. `"1.5s"`     | the same string    |
-| `pug.Any(key, v)`                         | mapped by Go type (table below)    | JSON               |
+| Field                                | Event property                  | Trait                 |
+| ------------------------------------ | ------------------------------- | --------------------- |
+| `pug.String(key, v)`                 | string                          | string                |
+| `pug.Int(key, v)` (any integer type) | int                             | number                |
+| `pug.Float(key, v)`                  | double                          | number                |
+| `pug.Bool(key, v)`                   | bool                            | bool                  |
+| `pug.Time(key, v)`                   | timestamp                       | RFC 3339 string       |
+| `pug.Duration(key, v)`               | duration (see below)            | string, e.g. `"1.5s"` |
+| `pug.Any(key, v)`                    | mapped by Go type (table below) | JSON                  |
 
 When keys are only known at run time, pass a `pug.Properties` map to `Track` or a `pug.Traits` map
 to `Identify`; maps and fields mix freely, and a key set twice in one call takes the later value.
@@ -161,6 +165,8 @@ session; it must be a UUID, or it's ignored with a warning), `pug.WithLocation(l
 visitor's location, see below).
 `Identify` options: `pug.WithAnonymousID(id)` (must start with `anon-`; triggers anon→identified
 merge), `pug.WithDeviceID(id)`.
+A `distinctID` or `externalID` starting with `cookieless-` or `crawler-`, prefixes the server
+reserves for ids it derives itself, is logged and dropped.
 
 All options, fields and maps included, are optional and can go in any order. A `map[string]any`
 needs converting, as `pug.Properties(m)`. A wrapper that takes its own props and
@@ -179,13 +185,21 @@ the event is dropped. `pug.Any` values and `pug.Properties` map by Go type:
 | `float32`, `float64`                        | double (NaN and ±Inf are dropped)        |
 | `json.Number`                               | int when it has no fraction, else double |
 | `time.Time`, `*timestamppb.Timestamp`       | timestamp                                |
-| `time.Duration`, `*durationpb.Duration`     | duration string, e.g. `"1.5s"`           |
+| `time.Duration`, `*durationpb.Duration`     | duration (see below)                     |
 | `encoding.TextMarshaler`                    | its text                                 |
 | other maps, slices, structs                 | JSON string                              |
 | `nil`                                       | omitted                                  |
 
 Strings are capped at 1024 bytes (truncated with a warning). Decode JSON request bodies with
 `json.Decoder.UseNumber` to keep whole numbers ints.
+
+The server stores a duration as a number of seconds, so it can be summed and averaged. The
+well-known Duration fields (media positions, a call's length, a mute's length) take the same
+`time.Duration` or `*durationpb.Duration`. One past Duration's ±10,000 years is dropped with a
+warning, and in a well-known field it takes the whole event with it. A self-hosted server and
+events worker must be at v0.0.65 or later to accept a duration: an older server drops the event
+(before v0.0.55, its whole batch), and an older events worker sends the whole batch to its
+dead-letter queue.
 
 Pug only derives geo from CDN headers on browser (public-key) requests. This SDK uses a private
 key, so the server adds no geo of its own. Without a location, an event has no geo at all:

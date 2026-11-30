@@ -39,6 +39,9 @@ type pugServer struct {
 	batches    [][]*eventsv1.Event
 	identifies []*sdkprofilesv1.IdentifyRequest
 	batchErrs  []error
+	// refuseKind makes BatchCreate refuse the events of this kind and keep the rest, as the
+	// server does with an invalid event.
+	refuseKind string
 	listPages  [][]*profilesv1.Profile
 	listErr    error
 	statsDelay time.Duration
@@ -65,8 +68,24 @@ func (s *pugServer) BatchCreate(_ context.Context, req *connect.Request[eventsv1
 			return nil, err
 		}
 	}
-	s.batches = append(s.batches, req.Msg.GetEvents())
-	return connect.NewResponse(&eventsv1.BatchCreateResponse{Accepted: proto.Uint32(uint32(len(req.Msg.GetEvents())))}), nil
+	res := &eventsv1.BatchCreateResponse{}
+	var kept []*eventsv1.Event
+	for i, ev := range req.Msg.GetEvents() {
+		if s.refuseKind != "" && ev.GetKind() == s.refuseKind {
+			res.InvalidEvents = append(res.InvalidEvents, &eventsv1.InvalidEvent{
+				Index: proto.Uint32(uint32(i)), Violations: []string{"event.kind: refused"},
+			})
+			continue
+		}
+		kept = append(kept, ev)
+	}
+	s.batches = append(s.batches, kept)
+	res.Accepted = proto.Uint32(uint32(len(kept)))
+	if n := len(res.InvalidEvents); n > 0 {
+		res.Dropped = proto.Uint32(uint32(n))
+		res.DroppedByReason = map[string]uint32{"invalid_event": uint32(n)}
+	}
+	return connect.NewResponse(res), nil
 }
 
 func (s *pugServer) Identify(_ context.Context, req *connect.Request[sdkprofilesv1.IdentifyRequest]) (*connect.Response[sdkprofilesv1.IdentifyResponse], error) {
@@ -195,6 +214,51 @@ func TestE2ETrackDelivers(t *testing.T) {
 	h := srv.headers[0]
 	if h.Get("X-Api-Key") != "prv_test" || h.Get("Content-Type") != "application/proto" {
 		t.Errorf("headers = %v", h)
+	}
+}
+
+func TestE2EDurationsGoOutAsDurations(t *testing.T) {
+	srv := &pugServer{}
+	c, l := startServer(t, srv, Options{})
+	c.Track("user_42", "video_play", Properties{"videoId": "v1", "position": 90500 * time.Millisecond})
+	c.Track("user_42", "my.custom", Duration("watched", 12*time.Second))
+	if err := c.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(srv.batches) != 1 || len(srv.batches[0]) != 2 {
+		t.Fatalf("server got %v; logs %v", srv.batches, l.records)
+	}
+	for key, want := range map[string]time.Duration{"position": 90500 * time.Millisecond, "watched": 12 * time.Second} {
+		var got *commonv1.PropertyValue
+		for _, ev := range srv.batches[0] {
+			if pv, ok := ev.GetCustomProperties()[key]; ok {
+				got = pv
+			}
+		}
+		if d := got.GetDurationValue(); d == nil || d.AsDuration() != want {
+			t.Errorf("%s = %v, want the duration %v", key, got, want)
+		}
+	}
+}
+
+func TestE2ERefusedEventsGoToOnError(t *testing.T) {
+	srv := &pugServer{refuseKind: "refused.kind"}
+	dl := &deadLetters{}
+	c, l := startServer(t, srv, Options{OnError: dl.record})
+	c.Track("user_42", "kept.kind")
+	c.Track("user_42", "refused.kind")
+	if err := c.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(srv.batches) != 1 || len(srv.batches[0]) != 1 || srv.batches[0][0].GetKind() != "kept.kind" {
+		t.Fatalf("server kept %v; logs %v", srv.batches, l.records)
+	}
+	got := dl.all()
+	if len(got) != 1 || got[0].ids == "" || strings.Contains(got[0].ids, ",") {
+		t.Fatalf("dead letters = %v, want the one refused event", got)
+	}
+	if !errors.Is(got[0].err, ErrInvalidArgument) || !strings.Contains(got[0].err.Error(), `"refused.kind": event.kind: refused`) {
+		t.Errorf("err = %v, want one matching ErrInvalidArgument with the server's reason", got[0].err)
 	}
 }
 

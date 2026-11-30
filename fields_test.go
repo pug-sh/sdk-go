@@ -43,8 +43,8 @@ func TestFieldsMapToWireValues(t *testing.T) {
 	if got := cp["at"].GetTimestampValue().GetSeconds(); got != at.Unix() {
 		t.Errorf("at = %v, want %d", cp["at"], at.Unix())
 	}
-	if got := cp["took"].GetStringValue(); got != "1.5s" {
-		t.Errorf("took = %q, want 1.5s", got)
+	if got := cp["took"].GetDurationValue(); got.GetSeconds() != 1 || got.GetNanos() != 500_000_000 {
+		t.Errorf("took = %v, want the duration 1.5s", cp["took"])
 	}
 	if got := cp["tags"].GetStringValue(); got != `["a","b"]` {
 		t.Errorf("tags = %q", got)
