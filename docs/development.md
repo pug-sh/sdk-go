@@ -156,8 +156,10 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
 **Porting:** sdk-ruby, sdk-rust and sdk-python copy this design. None of them yet sends durations
 as `duration_value`, validates events with `IncomingEvent`'s rules, or passes refused events to
 `OnError` (sdk-rust only logs refused events and identifies; sdk-python passes refused
-identifies), so those need porting. `Kind` and typed fields are Go idioms; those SDKs would get
-the same safety their own way (keyword arguments, say).
+identifies), so those need porting. Their `Track` checks only the `cookieless-` prefix by hand,
+so a `crawler-` distinct ID gets through until it validates with `IncomingEvent`'s rules; their
+`Identify` refuses both prefixes once their protos are synced. `Kind` and typed fields are Go
+idioms; those SDKs would get the same safety their own way (keyword arguments, say).
 
 ## Testing notes
 
