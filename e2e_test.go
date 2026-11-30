@@ -260,6 +260,9 @@ func TestE2ERefusedEventsGoToOnError(t *testing.T) {
 	if !errors.Is(got[0].err, ErrInvalidArgument) || !strings.Contains(got[0].err.Error(), `"refused.kind": event.kind: refused`) {
 		t.Errorf("err = %v, want one matching ErrInvalidArgument with the server's reason", got[0].err)
 	}
+	if w := l.warns(); len(w) != 0 {
+		t.Errorf("warnings = %v, want none when the server names every drop", w)
+	}
 }
 
 func TestE2EIdentify(t *testing.T) {

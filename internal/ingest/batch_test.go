@@ -253,14 +253,21 @@ func TestBatchDeadLettersOnlyTheRefusedItems(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		perm := connect.NewError(connect.CodeInvalidArgument, errors.New("refused"))
 		s := &fakeSink{fail: func(_ context.Context, call int, _ []*eventsv1.Event) error {
-			if call == 1 {
+			switch call {
+			case 1:
+				return errUnavailable
+			case 2:
 				return &RefusedError{Indexes: []int{1, -1, 2}, Err: perm}
 			}
 			return nil
 		}}
 		b, dl, l := newTestBatcher(s, BatchConfig{MaxSize: 2, MaxWait: 10 * time.Second})
 		defer b.Close(t.Context())
-		for i := 1; i <= 4; i++ {
+		// The transient failure's backoff holds off size triggers, so one flush sends all four
+		// as two chunks.
+		b.Enqueue(ev(1))
+		_ = b.Flush(t.Context())
+		for i := 2; i <= 4; i++ {
 			b.Enqueue(ev(i))
 		}
 		_ = b.Flush(t.Context())
@@ -269,8 +276,8 @@ func TestBatchDeadLettersOnlyTheRefusedItems(t *testing.T) {
 			t.Errorf("dead letters = %v, want 2 with the refusal's error", got)
 		}
 		wantBatches(t, s, "3,4")
-		if n := s.callCount(); n != 2 {
-			t.Errorf("sent %d times, want 2 and no retry", n)
+		if n := s.callCount(); n != 3 {
+			t.Errorf("sent %d times, want 3 and no retry of the refused chunk", n)
 		}
 		if got := l.find(t, slog.LevelError, "server refused events; dropped").attrs["events"]; got != int64(1) {
 			t.Errorf("events = %v", got)

@@ -107,11 +107,8 @@ func (b Builder) BuildWellKnown(kind, distinctID string, msg protoreflect.Messag
 	log := b.Log
 	fields := msg.Descriptor().Fields()
 	hintProtoNames(log, kind, fields, extras)
-	if !validProperties(log, kind, msg.Interface()) {
-		return nil
-	}
 	custom := make(map[string]*commonv1.PropertyValue, fields.Len()+len(extras))
-	if !knownProperties(log, kind, msg, custom) {
+	if !validProperties(log, kind, msg.Interface()) || !knownProperties(log, kind, msg, custom) {
 		return nil
 	}
 	rest := make(Properties, len(extras))
@@ -681,8 +678,8 @@ var (
 	errDurationRange = errors.New("expected a Duration within ±10,000 years")
 )
 
-// normalizeDuration returns the Duration that seconds and nanos add up to, its nanos within a
-// second and of the seconds' sign, as the other SDKs send it.
+// normalizeDuration returns the Duration that seconds and nanos add up to, with nanos within a
+// second and signed like the total, as sdk-node sends it.
 func normalizeDuration(seconds int64, nanos int32) (*durationpb.Duration, error) {
 	total := new(big.Int).Mul(big.NewInt(seconds), nanosPerSecond)
 	total.Add(total, big.NewInt(int64(nanos)))
@@ -693,27 +690,19 @@ func normalizeDuration(seconds int64, nanos int32) (*durationpb.Duration, error)
 	return &durationpb.Duration{Seconds: s.Int64(), Nanos: int32(n.Int64())}, nil
 }
 
-// FormatDuration renders d as text such as "1.5s", the form a Duration trait takes.
+// FormatDuration renders d as text such as "1.5s", the form a Duration trait takes, rather than
+// protojson's "1.500s".
 func FormatDuration(d time.Duration) string {
-	return formatDuration(int64(d/time.Second), int32(d%time.Second))
-}
-
-// formatDuration renders "1.5s" rather than protojson's "1.500s". Summing first fixes nanos that
-// are out of range or signed against the seconds.
-func formatDuration(seconds int64, nanos int32) string {
-	total := new(big.Int).Mul(big.NewInt(seconds), nanosPerSecond)
-	total.Add(total, big.NewInt(int64(nanos)))
-	sign := ""
-	if total.Sign() < 0 {
-		sign = "-"
-		total.Neg(total)
+	sign, whole, frac := "", int64(d/time.Second), int64(d%time.Second)
+	// The parts, unlike d, can't overflow when negated.
+	if d < 0 {
+		sign, whole, frac = "-", -whole, -frac
 	}
-	whole, frac := new(big.Int).QuoRem(total, nanosPerSecond, new(big.Int))
-	fraction := strings.TrimRight(fmt.Sprintf("%09d", frac.Int64()), "0")
+	fraction := strings.TrimRight(fmt.Sprintf("%09d", frac), "0")
 	if fraction != "" {
 		fraction = "." + fraction
 	}
-	return sign + whole.String() + fraction + "s"
+	return sign + strconv.FormatInt(whole, 10) + fraction + "s"
 }
 
 func occurTime(log Logger, o Options) *timestamppb.Timestamp {

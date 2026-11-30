@@ -91,7 +91,7 @@ func TestTrackDropsReservedDistinctIDs(t *testing.T) {
 		c.TrackWellKnown(prefix+"abc", &commoneventsv1.FeatureUsedProperties{FeatureId: proto.String("x")})
 		_ = c.Flush(t.Context())
 		for _, r := range l.at(slog.LevelError) {
-			if !strings.Contains(r.attrs["violations"].(string), "reserved '"+prefix+"' prefix") {
+			if v, _ := r.attrs["violations"].(string); !strings.Contains(v, "reserved '"+prefix+"' prefix") {
 				t.Errorf("%s: log = %v", prefix, r)
 			}
 		}
@@ -351,7 +351,7 @@ func TestServerRefusedEventsGoToOnErrorWithoutRetry(t *testing.T) {
 
 func TestServerRefusalNamesTheFirstThree(t *testing.T) {
 	var invalid []*eventsv1.InvalidEvent
-	for _, i := range []uint32{0, 2, 3, 4, 5, 9} {
+	for _, i := range []uint32{0, 2, 3, 4, 5, 6} {
 		invalid = append(invalid, &eventsv1.InvalidEvent{Index: proto.Uint32(i), Violations: []string{"bad"}})
 	}
 	err := refused(invalid, 6, "events", func(i int) string { return strconv.Itoa(i) })
@@ -532,7 +532,7 @@ func TestOnErrorReceivesUndeliverableIdentifies(t *testing.T) {
 func TestServerRefusedIdentifiesGoToOnErrorWithoutRetry(t *testing.T) {
 	sdk := &fakeProfilesSDK{batchRes: &sdkprofilesv1.BatchIdentifyResponse{
 		Accepted:          proto.Uint32(1),
-		InvalidIdentifies: []*sdkprofilesv1.InvalidIdentify{{Index: proto.Uint32(0), Violations: []string{"traits: bad"}}},
+		InvalidIdentifies: []*sdkprofilesv1.InvalidIdentify{{Index: proto.Uint32(1), Violations: []string{"traits: bad"}}},
 	}}
 	dl := &deadLetters{}
 	c, _ := newTestClient(t, rpcClients{profilesSDK: sdk}, Options{OnError: dl.record})
@@ -544,10 +544,10 @@ func TestServerRefusedIdentifiesGoToOnErrorWithoutRetry(t *testing.T) {
 		t.Errorf("BatchIdentify called %d times, want once", n)
 	}
 	got := dl.all()
-	if len(got) != 1 || got[0].identifies != "user_1" || !errors.Is(got[0].err, ErrInvalidArgument) {
-		t.Fatalf("dead letters = %v, want user_1 matching ErrInvalidArgument", got)
+	if len(got) != 1 || got[0].identifies != "user_2" || !errors.Is(got[0].err, ErrInvalidArgument) {
+		t.Fatalf("dead letters = %v, want user_2 matching ErrInvalidArgument", got)
 	}
-	if want := `server refused 1 of 2 identifies: "user_1": traits: bad`; !strings.HasSuffix(got[0].err.Error(), want) {
+	if want := `server refused 1 of 2 identifies: "user_2": traits: bad`; !strings.HasSuffix(got[0].err.Error(), want) {
 		t.Errorf("err = %v, want it to end %q", got[0].err, want)
 	}
 }

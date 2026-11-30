@@ -108,7 +108,8 @@ pug.New(pug.Options{
 	Batch:  pug.BatchConfig{MaxSize: 100, MaxWait: 5 * time.Second, MaxQueueSize: 10_000},
 	OnError: func(err error, lost pug.Undelivered) {
 		// dead-letter sink for lost.Events and lost.Identifies; err matches pug.ErrQueueOverflow
-		// or pug.ErrClosed, or is a *pug.Error for a failed send, e.g. errors.Is(err, pug.ErrUnauthenticated)
+		// or pug.ErrClosed, or is a *pug.Error for a failed send or a refusal, e.g.
+		// errors.Is(err, pug.ErrUnauthenticated)
 	},
 })
 ```
@@ -195,11 +196,11 @@ Strings are capped at 1024 bytes (truncated with a warning). Decode JSON request
 
 The server stores a duration as a number of seconds, so it can be summed and averaged. The
 well-known Duration fields (media positions, a call's length, a mute's length) take the same
-`time.Duration` or `*durationpb.Duration`. One past Duration's ±10,000 years is dropped with a
-warning, and in a well-known field it takes the whole event with it. A self-hosted server and
-events worker must be at v0.0.65 or later to accept a duration: an older server drops the event
-(before v0.0.55, its whole batch), and an older events worker sends the whole batch to its
-dead-letter queue.
+`time.Duration` or `*durationpb.Duration`. A `*durationpb.Duration` past Duration's ±10,000 years
+is skipped with a warning, or in a well-known field drops the whole event with an error. A
+self-hosted server and events worker must be at v0.0.65 or later to accept a duration. An older
+server refuses the event (before v0.0.55, its whole batch), which reaches `OnError`; an older
+events worker sends the whole batch to its dead-letter queue, where the SDK can't see it.
 
 Pug only derives geo from CDN headers on browser (public-key) requests. This SDK uses a private
 key, so the server adds no geo of its own. Without a location, an event has no geo at all:

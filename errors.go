@@ -17,9 +17,9 @@ var (
 	ErrQueueOverflow = ingest.ErrQueueOverflow
 )
 
-// Error is the error returned by the read methods and handed to [OnError] when a send fails.
-// Ingestion never returns errors. Under [errors.Is] it matches the sentinel for its Code, such
-// as [ErrNotFound].
+// Error is the error returned by the read methods and handed to [OnError] when a send fails or
+// the server refuses events or identifies. Ingestion never returns errors. Under [errors.Is] it
+// matches the sentinel for its Code, such as [ErrNotFound].
 type Error struct {
 	// Code is the Connect status code, or zero when the failure did not come from the RPC
 	// layer.
@@ -79,7 +79,7 @@ var (
 )
 
 // sendError is how a dead letter's error reaches OnError: the queue's own sentinels as they
-// are, and a failed send as an *Error, like a read's.
+// are, and a failed send or a refusal as an *Error, like a read's.
 func sendError(err error) error {
 	if errors.Is(err, ErrClosed) || errors.Is(err, ErrQueueOverflow) {
 		return err

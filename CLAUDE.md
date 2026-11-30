@@ -28,7 +28,7 @@ Read `docs/development.md` before touching protos or codegen, batching, well-kno
 
 - sdk-node is the reference contract. Check what it does before changing public behaviour, and record deliberate divergences under "Behaviour notes (vs sdk-node)" in `docs/development.md`. Sibling SDKs may be checked out next to this repo (`../sdk-node`, `../sdk-python`, …).
 - sdk-python, sdk-ruby and sdk-rust copy sdk-go's design, so say when a change needs porting to them. `internal/ingest/testdata/well_known_events.golden` must stay byte-identical to sdk-python's `tests/testdata/well_known_events.golden`.
-- `PROTO_COMMIT` is pinned to the same BSR commit in sdk-node, sdk-flutter, sdk-python, sdk-ruby and sdk-rust. Bump it only in lockstep with them.
+- `PROTO_COMMIT` should be the same BSR commit in every SDK; Leo's "Sync protos to …" PRs bump them together. Bump it only in lockstep with them.
 
 ## Git
 

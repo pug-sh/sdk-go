@@ -18,7 +18,7 @@ Internal guide for working on `sdk-go`. End-user docs live in the [README](../RE
 Protobuf types are **vendored**, not pulled from a Buf Schema Registry Go module: the generated
 code is committed under `gen/` and imported by the SDK and its users, so `go get` needs nothing
 but the Go module proxy. The `.proto` sources are mirrored under `proto/` from a **pinned** BSR
-commit, the same commit and allowlist as sdk-node. See the `Makefile`:
+commit, with the same allowlist as sdk-node. See the `Makefile`:
 
 | Command             | What it does                                                                                                                           |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,9 +26,9 @@ commit, the same commit and allowlist as sdk-node. See the `Makefile`:
 | `make protos`       | `buf generate` into `gen/`. Offline.                                                                                                      |
 | `make proto-latest` | Print the newest commit on the module's `main` branch (to bump `PROTO_COMMIT`).                                                        |
 
-`PROTO_COMMIT` normally moves in lockstep with sdk-node, sdk-flutter, sdk-android, sdk-ruby and
-sdk-rust. sdk-go moved ahead of them alone to pick up `BatchIdentify` (2026-10-30); they keep the
-older pin until their own bump.
+`PROTO_COMMIT` moves in lockstep across the SDKs: when pug's protos change, Leo
+(`leo-the-pug[bot]`) opens a "Sync protos to <commit>" PR in each SDK repo, skipping one whose own
+branch carries a sync (`skip_protos` in Leo's `leo.yaml`). The pins differ until those PRs merge.
 
 To take a newer schema: run `make proto-latest`, set `PROTO_COMMIT` in the `Makefile`, then
 `make sync-protos && make protos`, run the tests, and review + commit the `proto/` and `gen/`
@@ -153,12 +153,11 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
 - **Bad session IDs.** A `WithSessionID` that isn't a hyphenated UUID is ignored with a warning,
   and the event keeps the client's session instead of being dropped.
 
-**Porting:** sdk-ruby, sdk-rust and sdk-python (once it exists) copy this design, so the queued
-`Identify`, `BatchIdentify` with its `Unimplemented` fallback, and `OnError`'s `Undelivered` need
-porting to them. So do durations sent as `duration_value`, events validated with
-`IncomingEvent`'s rules, and the refused events and identifies passed to `OnError`. `Kind` and
-typed fields are Go idioms; those SDKs would get the same safety their own way (keyword
-arguments, say).
+**Porting:** sdk-ruby, sdk-rust and sdk-python copy this design. None of them yet sends durations
+as `duration_value`, validates events with `IncomingEvent`'s rules, or passes refused events to
+`OnError` (sdk-rust only logs refused events and identifies; sdk-python passes refused
+identifies), so those need porting. `Kind` and typed fields are Go idioms; those SDKs would get
+the same safety their own way (keyword arguments, say).
 
 ## Testing notes
 

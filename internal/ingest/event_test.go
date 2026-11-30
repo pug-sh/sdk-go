@@ -225,6 +225,7 @@ func TestCustomValuesMapByGoType(t *testing.T) {
 		"duration":   1500 * time.Millisecond,
 		"durPtr":     &took,
 		"durpb":      &durationpb.Duration{Seconds: 1, Nanos: 1_500_000_000},
+		"nilDurpb":   (*durationpb.Duration)(nil),
 		"numInt":     json.Number("42"),
 		"numFloat":   json.Number("4.5"),
 		"text":       textID{'a', 'b'},
@@ -266,7 +267,7 @@ func TestCustomValuesMapByGoType(t *testing.T) {
 			t.Errorf("%s = %v, want %v", key, got, ts)
 		}
 	}
-	for _, key := range []string{"nilPtr", "nil", "nilMap", "panicky"} {
+	for _, key := range []string{"nilPtr", "nil", "nilMap", "nilDurpb", "panicky"} {
 		if _, ok := cp[key]; ok {
 			t.Errorf("%s should be omitted, got %v", key, cp[key])
 		}
@@ -470,6 +471,7 @@ func TestWellKnownStringWithInvalidUTF8IsKept(t *testing.T) {
 }
 
 func TestWellKnownDurationIsSentNormalized(t *testing.T) {
+	took := 1500 * time.Millisecond
 	for _, tc := range []struct {
 		position any
 		want     *commonv1.PropertyValue
@@ -482,11 +484,21 @@ func TestWellKnownDurationIsSentNormalized(t *testing.T) {
 		{&durationpb.Duration{Seconds: 315_576_000_000, Nanos: 999_999_999}, durationOf(315_576_000_000, 999_999_999)},
 		{90 * time.Second, durationOf(90, 0)},
 		{1500 * time.Millisecond, durationOf(1, 500_000_000)},
+		{&took, durationOf(1, 500_000_000)},
 		{time.Duration(0), durationOf(0, 0)},
 	} {
 		ev, _ := mustTrack(t, "video_play", Properties{"videoId": "v1", "position": tc.position})
 		if got := ev.GetCustomProperties()["position"]; !proto.Equal(got, tc.want) {
 			t.Errorf("%v: position = %v, want %v", tc.position, got, tc.want)
+		}
+	}
+}
+
+func TestWellKnownNilDurationLeavesTheFieldUnset(t *testing.T) {
+	for _, position := range []any{nil, (*time.Duration)(nil), (*durationpb.Duration)(nil)} {
+		ev, _ := mustTrack(t, "video_play", Properties{"videoId": "v1", "position": position})
+		if got, ok := ev.GetCustomProperties()["position"]; ok {
+			t.Errorf("%T: position = %v, want it unset", position, got)
 		}
 	}
 }
@@ -531,7 +543,7 @@ func TestWellKnownDurationOutOfRangeDropsTheEvent(t *testing.T) {
 	}
 }
 
-// protovalidate compares a Duration's sum, so 1s less 1.5s fails gte 0s however it's written.
+// protovalidate-go compares a Duration's sum, so 1s less 1.5s fails gte 0s however it's written.
 func TestWellKnownDurationAddingUpBelowZeroFailsValidation(t *testing.T) {
 	position := &durationpb.Duration{Seconds: 1, Nanos: -1_500_000_000}
 	ev, l := track(t, "video_play", Properties{"videoId": "v1", "position": position})
@@ -773,18 +785,18 @@ func TestScalarConversions(t *testing.T) {
 
 func TestFormatDuration(t *testing.T) {
 	for _, tc := range []struct {
-		seconds int64
-		nanos   int32
-		want    string
+		d    time.Duration
+		want string
 	}{
-		{0, 0, "0s"},
-		{3600, 0, "3600s"},
-		{0, 1, "0.000000001s"},
-		{-1, -500_000_000, "-1.5s"},
-		{math.MaxInt64, 999_999_999, "9223372036854775807.999999999s"},
+		{0, "0s"},
+		{time.Hour, "3600s"},
+		{time.Nanosecond, "0.000000001s"},
+		{-1500 * time.Millisecond, "-1.5s"},
+		{-500 * time.Millisecond, "-0.5s"},
+		{math.MinInt64, "-9223372036.854775808s"},
 	} {
-		if got := formatDuration(tc.seconds, tc.nanos); got != tc.want {
-			t.Errorf("formatDuration(%d, %d) = %q, want %q", tc.seconds, tc.nanos, got, tc.want)
+		if got := FormatDuration(tc.d); got != tc.want {
+			t.Errorf("FormatDuration(%d) = %q, want %q", int64(tc.d), got, tc.want)
 		}
 	}
 }
