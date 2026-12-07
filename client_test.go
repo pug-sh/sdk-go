@@ -88,7 +88,7 @@ func TestTrackDropsReservedDistinctIDs(t *testing.T) {
 		events := &fakeEvents{}
 		c, l := newTestClient(t, rpcClients{events: events}, Options{})
 		c.Track(prefix+"abc", "my.custom")
-		c.TrackWellKnown(prefix+"abc", &commoneventsv1.FeatureUsedProperties{FeatureId: proto.String("x")})
+		c.TrackWellKnown(prefix+"abc", commoneventsv1.FeatureUsedProperties_builder{FeatureId: proto.String("x")}.Build())
 		_ = c.Flush(t.Context())
 		for _, r := range l.at(slog.LevelError) {
 			if v, _ := r.attrs["violations"].(string); !strings.Contains(v, "reserved '"+prefix+"' prefix") {
@@ -110,7 +110,7 @@ func TestTrackAfterCloseWarnsAndDrops(t *testing.T) {
 	c, l := newTestClient(t, rpcClients{events: events}, Options{OnError: dl.record})
 	_ = c.Close(t.Context())
 	c.Track("user_1", "my.custom")
-	c.TrackWellKnown("user_1", &commoneventsv1.FeatureUsedProperties{FeatureId: proto.String("x")})
+	c.TrackWellKnown("user_1", commoneventsv1.FeatureUsedProperties_builder{FeatureId: proto.String("x")}.Build())
 	if n := len(l.warns()); n != 2 {
 		t.Errorf("got %d warnings, want 2: %v", n, l.records)
 	}
@@ -203,10 +203,10 @@ func TestTrackContainsPanics(t *testing.T) {
 func TestTrackWellKnown(t *testing.T) {
 	events := &fakeEvents{}
 	c, l := newTestClient(t, rpcClients{events: events}, Options{})
-	c.TrackWellKnown("user_1", &commoneventsv1.PurchaseProperties{
+	c.TrackWellKnown("user_1", commoneventsv1.PurchaseProperties_builder{
 		Amount:   proto.Float64(49),
 		Currency: proto.String("USD"),
-	}, Properties{"coupon": "FALL", "amount": 1})
+	}.Build(), Properties{"coupon": "FALL", "amount": 1})
 	_ = c.Flush(t.Context())
 	sent := events.sent()
 	if len(sent) != 1 {
@@ -216,7 +216,7 @@ func TestTrackWellKnown(t *testing.T) {
 	if sent[0].GetKind() != "purchase" || cp["amount"].GetDoubleValue() != 49 || cp["coupon"].GetStringValue() != "FALL" {
 		t.Errorf("event = %v", sent[0])
 	}
-	if _, ok := cp["amount"].GetValue().(*commonv1.PropertyValue_DoubleValue); !ok {
+	if !cp["amount"].HasDoubleValue() {
 		t.Errorf("amount = %v, want the typed double", cp["amount"])
 	}
 	if r := l.find(t, slog.LevelWarn, "typed field"); r.attrs["property"] != "amount" {
@@ -300,9 +300,9 @@ func TestOnErrorReceivesAFailedSendAtCloseAsAnError(t *testing.T) {
 
 func TestServerDroppedEventsAreLogged(t *testing.T) {
 	l, log := newLogs()
-	events := &fakeEvents{res: &eventsv1.BatchCreateResponse{
+	events := &fakeEvents{res: eventsv1.BatchCreateResponse_builder{
 		Accepted: proto.Uint32(1), Dropped: proto.Uint32(2), DroppedByReason: map[string]uint32{"day_out_of_range": 2},
-	}}
+	}.Build()}
 	if err := (eventSink{client: events, log: log}).Send(t.Context(), []*eventsv1.Event{{}, {}, {}}); err != nil {
 		t.Fatal(err)
 	}
@@ -316,12 +316,12 @@ func TestServerDroppedEventsAreLogged(t *testing.T) {
 }
 
 func TestServerRefusedEventsGoToOnErrorWithoutRetry(t *testing.T) {
-	events := &fakeEvents{res: &eventsv1.BatchCreateResponse{
+	events := &fakeEvents{res: eventsv1.BatchCreateResponse_builder{
 		Accepted:        proto.Uint32(1),
 		Dropped:         proto.Uint32(2),
 		DroppedByReason: map[string]uint32{"invalid_event": 1, "salt_unavailable": 1},
-		InvalidEvents:   []*eventsv1.InvalidEvent{{Index: proto.Uint32(1), Violations: []string{"event.kind: too long", "event: nope"}}},
-	}}
+		InvalidEvents:   []*eventsv1.InvalidEvent{eventsv1.InvalidEvent_builder{Index: proto.Uint32(1), Violations: []string{"event.kind: too long", "event: nope"}}.Build()},
+	}.Build()}
 	dl := &deadLetters{}
 	c, l := newTestClient(t, rpcClients{events: events}, Options{OnError: dl.record})
 	c.Track("user_1", "first")
@@ -352,7 +352,7 @@ func TestServerRefusedEventsGoToOnErrorWithoutRetry(t *testing.T) {
 func TestServerRefusalNamesTheFirstThree(t *testing.T) {
 	var invalid []*eventsv1.InvalidEvent
 	for _, i := range []uint32{0, 2, 3, 4, 5, 6} {
-		invalid = append(invalid, &eventsv1.InvalidEvent{Index: proto.Uint32(i), Violations: []string{"bad"}})
+		invalid = append(invalid, eventsv1.InvalidEvent_builder{Index: proto.Uint32(i), Violations: []string{"bad"}}.Build())
 	}
 	err := refused(invalid, 6, "events", func(i int) string { return strconv.Itoa(i) })
 	rerr, ok := errors.AsType[*ingest.RefusedError](err)
@@ -410,7 +410,7 @@ func TestIdentifyOmitsUnsetFields(t *testing.T) {
 	c.Identify("user_1", nil, Traits(nil), (*Traits)(nil), WithAnonymousID(""))
 	_ = c.Flush(t.Context())
 	req := sdk.sentIdentifies()[0]
-	if req.Traits != nil || req.AnonymousId != nil || req.DeviceId != nil {
+	if req.HasTraits() || req.HasAnonymousId() || req.HasDeviceId() {
 		t.Errorf("request = %v", req)
 	}
 }
@@ -530,10 +530,10 @@ func TestOnErrorReceivesUndeliverableIdentifies(t *testing.T) {
 }
 
 func TestServerRefusedIdentifiesGoToOnErrorWithoutRetry(t *testing.T) {
-	sdk := &fakeProfilesSDK{batchRes: &sdkprofilesv1.BatchIdentifyResponse{
+	sdk := &fakeProfilesSDK{batchRes: sdkprofilesv1.BatchIdentifyResponse_builder{
 		Accepted:          proto.Uint32(1),
-		InvalidIdentifies: []*sdkprofilesv1.InvalidIdentify{{Index: proto.Uint32(1), Violations: []string{"traits: bad"}}},
-	}}
+		InvalidIdentifies: []*sdkprofilesv1.InvalidIdentify{sdkprofilesv1.InvalidIdentify_builder{Index: proto.Uint32(1), Violations: []string{"traits: bad"}}.Build()},
+	}.Build()}
 	dl := &deadLetters{}
 	c, _ := newTestClient(t, rpcClients{profilesSDK: sdk}, Options{OnError: dl.record})
 	c.Identify("user_1")
@@ -630,7 +630,8 @@ func (f *fakeProfiles) Get(ctx context.Context, req *connect.Request[profilesv1.
 	if f.err != nil {
 		return nil, f.err
 	}
-	return connect.NewResponse(&profilesv1.GetResponse{Profile: &profilesv1.Profile{Id: req.Msg.Id}}), nil
+	profile := profilesv1.Profile_builder{Id: proto.String(req.Msg.GetId())}.Build()
+	return connect.NewResponse(profilesv1.GetResponse_builder{Profile: profile}.Build()), nil
 }
 
 type fakeActivity struct {
@@ -642,7 +643,7 @@ type fakeActivity struct {
 
 func (f *fakeActivity) GetProfileSessions(_ context.Context, req *connect.Request[activityv1.GetProfileSessionsRequest]) (*connect.Response[activityv1.GetProfileSessionsResponse], error) {
 	f.sessions = req.Msg
-	return connect.NewResponse(&activityv1.GetProfileSessionsResponse{NextPageToken: proto.String("next")}), nil
+	return connect.NewResponse(activityv1.GetProfileSessionsResponse_builder{NextPageToken: proto.String("next")}.Build()), nil
 }
 
 func (f *fakeActivity) GetFilterSchema(_ context.Context, req *connect.Request[commonv1.GetFilterSchemaRequest]) (*connect.Response[commonv1.GetFilterSchemaResponse], error) {
@@ -654,7 +655,7 @@ func TestReadsPassThroughToTheRPC(t *testing.T) {
 	profiles, activity := &fakeProfiles{}, &fakeActivity{}
 	c, _ := newTestClient(t, rpcClients{profiles: profiles, activity: activity}, Options{})
 
-	req := &activityv1.GetProfileSessionsRequest{DistinctId: proto.String("p1"), IncludeBots: proto.Bool(true)}
+	req := activityv1.GetProfileSessionsRequest_builder{DistinctId: proto.String("p1"), IncludeBots: proto.Bool(true)}.Build()
 	res, err := c.Activity.ProfileSessions(t.Context(), req)
 	if err != nil || res.GetNextPageToken() != "next" || activity.sessions != req {
 		t.Errorf("ProfileSessions = %v, %v; server got %v", res, err, activity.sessions)
@@ -664,10 +665,10 @@ func TestReadsPassThroughToTheRPC(t *testing.T) {
 	if err != nil || profile.GetId() != "p1" {
 		t.Errorf("Get = %v, %v", profile, err)
 	}
-	if !proto.Equal(profiles.got, &profilesv1.GetRequest{Id: proto.String("p1"), IncludeBots: proto.Bool(true)}) {
+	if !proto.Equal(profiles.got, profilesv1.GetRequest_builder{Id: proto.String("p1"), IncludeBots: proto.Bool(true)}.Build()) {
 		t.Errorf("server got %v", profiles.got)
 	}
-	if _, err := c.Profiles.Get(t.Context(), "p1"); err != nil || profiles.got.IncludeBots != nil {
+	if _, err := c.Profiles.Get(t.Context(), "p1"); err != nil || profiles.got.HasIncludeBots() {
 		t.Errorf("Get without IncludeBots sent %v, %v", profiles.got, err)
 	}
 

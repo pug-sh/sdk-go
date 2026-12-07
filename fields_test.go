@@ -9,7 +9,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	commoneventsv1 "github.com/pug-sh/sdk-go/gen/common/events/v1"
-	commonv1 "github.com/pug-sh/sdk-go/gen/common/v1"
 )
 
 func TestFieldsMapToWireValues(t *testing.T) {
@@ -28,16 +27,16 @@ func TestFieldsMapToWireValues(t *testing.T) {
 	if got := cp["plan"].GetStringValue(); got != "pro" {
 		t.Errorf("plan = %v", cp["plan"])
 	}
-	if _, ok := cp["seats"].GetValue().(*commonv1.PropertyValue_IntValue); !ok || cp["seats"].GetIntValue() != 3 {
+	if !cp["seats"].HasIntValue() || cp["seats"].GetIntValue() != 3 {
 		t.Errorf("seats = %v, want int 3", cp["seats"])
 	}
 	if cp["ratio"].GetDoubleValue() != 1.5 {
 		t.Errorf("ratio = %v, want double 1.5", cp["ratio"])
 	}
-	if _, ok := cp["whole"].GetValue().(*commonv1.PropertyValue_DoubleValue); !ok || cp["whole"].GetDoubleValue() != 2 {
+	if !cp["whole"].HasDoubleValue() || cp["whole"].GetDoubleValue() != 2 {
 		t.Errorf("whole = %v, want double 2", cp["whole"])
 	}
-	if _, ok := cp["trial"].GetValue().(*commonv1.PropertyValue_BoolValue); !ok || !cp["trial"].GetBoolValue() {
+	if !cp["trial"].HasBoolValue() || !cp["trial"].GetBoolValue() {
 		t.Errorf("trial = %v, want bool true", cp["trial"])
 	}
 	if got := cp["at"].GetTimestampValue().GetSeconds(); got != at.Unix() {
@@ -209,7 +208,7 @@ func TestNonFiniteTraitLeavesTheCallersMapAlone(t *testing.T) {
 func TestTrackWellKnownTakesFieldExtras(t *testing.T) {
 	events := &fakeEvents{}
 	c, l := newTestClient(t, rpcClients{events: events}, Options{})
-	c.TrackWellKnown("user_1", &commoneventsv1.PurchaseProperties{Amount: proto.Float64(49), Currency: proto.String("USD")},
+	c.TrackWellKnown("user_1", commoneventsv1.PurchaseProperties_builder{Amount: proto.Float64(49), Currency: proto.String("USD")}.Build(),
 		String("coupon", "FALL"), Int("amount", 1))
 	_ = c.Flush(t.Context())
 	sent := events.sent()
@@ -217,7 +216,7 @@ func TestTrackWellKnownTakesFieldExtras(t *testing.T) {
 		t.Fatalf("sent %d events; logs %v", len(sent), l.records)
 	}
 	cp := sent[0].GetCustomProperties()
-	if _, ok := cp["amount"].GetValue().(*commonv1.PropertyValue_DoubleValue); !ok || cp["amount"].GetDoubleValue() != 49 {
+	if !cp["amount"].HasDoubleValue() || cp["amount"].GetDoubleValue() != 49 {
 		t.Errorf("amount = %v, want the typed double 49", cp["amount"])
 	}
 	if cp["coupon"].GetStringValue() != "FALL" {

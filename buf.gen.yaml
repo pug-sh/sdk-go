@@ -27,9 +27,14 @@ managed:
       path: buf/validate/validate.proto
       value: buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate
 plugins:
+  # The Opaque Go API: messages are built with setters or Foo_builder{...}.Build() and read
+  # with getters. The flag covers the Edition 2023 schemas in proto/; Edition 2024 schemas
+  # default to the Opaque API, and protoc-gen-go ignores the flag for them.
   - local: ["go", "tool", "protoc-gen-go"]
     out: gen
-    opt: paths=source_relative
+    opt:
+      - paths=source_relative
+      - default_api_level=API_OPAQUE
   - local: ["go", "tool", "protoc-gen-connect-go"]
     out: gen
     opt: paths=source_relative

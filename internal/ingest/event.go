@@ -144,7 +144,7 @@ func (b Builder) newEvent(kind, distinctID, source string, custom map[string]*co
 			log.Warn("WithSessionID must be a UUID; using the client's session", "kind", kind)
 		}
 	}
-	ev := &eventsv1.Event{
+	ev := eventsv1.Event_builder{
 		EventId:          proto.String(id.String()),
 		AutoProperties:   auto,
 		CustomProperties: custom,
@@ -152,10 +152,10 @@ func (b Builder) newEvent(kind, distinctID, source string, custom map[string]*co
 		Kind:             proto.String(kind),
 		OccurTime:        occurTime(log, o),
 		SessionId:        proto.String(session),
-	}
+	}.Build()
 	// IncomingEvent is never sent: it adds the rules the server checks each event against on
 	// arrival, such as the reserved distinct_id prefixes, to Event's own.
-	if err := protovalidate.GlobalValidator.Validate(&eventsv1.IncomingEvent{Event: ev}); err != nil {
+	if err := protovalidate.GlobalValidator.Validate(eventsv1.IncomingEvent_builder{Event: ev}.Build()); err != nil {
 		log.Error("event dropped: failed validation", "kind", kind, "source", source, "violations", Violations(err))
 		return nil
 	}
@@ -592,7 +592,9 @@ func timeValue(t time.Time) (*commonv1.PropertyValue, error) {
 	if err := ts.CheckValid(); err != nil {
 		return nil, err
 	}
-	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_TimestampValue{TimestampValue: ts}}, nil
+	pv := &commonv1.PropertyValue{}
+	pv.SetTimestampValue(ts)
+	return pv, nil
 }
 
 func textValue(log Logger, tm encoding.TextMarshaler) (pv *commonv1.PropertyValue, err error) {
@@ -636,6 +638,10 @@ func jsonValue(log Logger, v any) (pv *commonv1.PropertyValue, err error) {
 
 // Invalid UTF-8 is repaired because protobuf-go refuses to marshal it, which would fail the
 // whole batch.
+//
+// stringValue and the other value helpers use setters rather than PropertyValue_builder: they
+// run for every property of every event, and a builder costs one more allocation for each
+// oneof scalar it sets.
 func stringValue(log Logger, s string) *commonv1.PropertyValue {
 	s = strings.ToValidUTF8(s, "\uFFFD")
 	if len(s) > maxStringBytes {
@@ -646,19 +652,27 @@ func stringValue(log Logger, s string) *commonv1.PropertyValue {
 		}
 		s = s[:n]
 	}
-	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_StringValue{StringValue: s}}
+	pv := &commonv1.PropertyValue{}
+	pv.SetStringValue(s)
+	return pv
 }
 
 func intValue(n int64) *commonv1.PropertyValue {
-	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_IntValue{IntValue: n}}
+	pv := &commonv1.PropertyValue{}
+	pv.SetIntValue(n)
+	return pv
 }
 
 func doubleValue(f float64) *commonv1.PropertyValue {
-	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_DoubleValue{DoubleValue: f}}
+	pv := &commonv1.PropertyValue{}
+	pv.SetDoubleValue(f)
+	return pv
 }
 
 func boolValue(b bool) *commonv1.PropertyValue {
-	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_BoolValue{BoolValue: b}}
+	pv := &commonv1.PropertyValue{}
+	pv.SetBoolValue(b)
+	return pv
 }
 
 // The value is a new Duration, so a queued event shares nothing with the caller's.
@@ -667,7 +681,9 @@ func durationValue(seconds int64, nanos int32) (*commonv1.PropertyValue, error) 
 	if err != nil {
 		return nil, err
 	}
-	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_DurationValue{DurationValue: d}}, nil
+	pv := &commonv1.PropertyValue{}
+	pv.SetDurationValue(d)
+	return pv, nil
 }
 
 var (

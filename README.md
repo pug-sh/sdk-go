@@ -7,7 +7,7 @@
 Open-source product analytics SDK for Go, from [Pug](https://pug.sh): server-side event tracking,
 profile identify, and reads of profiles, activity, and insights.
 
-It authenticates with a **private** project API key (`prv_…`). Ingestion never fails, so a
+It authenticates with a **private** project API key (`prv_...`). Ingestion never fails, so a
 tracking call can't take down your request path.
 
 ## Install
@@ -44,7 +44,8 @@ client.Track("user_42", "order.completed", pug.Float("amount", 49.0), pug.String
 // Well-known events get their properties validated against the event's schema...
 client.Track("user_42", "feature_used", pug.String("featureId", "export"))
 // ...or take the typed schema itself, so the fields are checked at compile time.
-client.TrackWellKnown("user_42", &commoneventsv1.FeatureUsedProperties{FeatureId: proto.String("export")})
+client.TrackWellKnown("user_42",
+	commoneventsv1.FeatureUsedProperties_builder{FeatureId: proto.String("export")}.Build())
 
 // Identify a profile. Like Track, it never waits on the network or fails; identifies are queued
 // and sent in batches.
@@ -61,7 +62,8 @@ for p, err := range client.Profiles.List(ctx, nil) {
 	}
 	fmt.Println(p.GetExternalId())
 }
-trend, err := client.Insights.Query(ctx, &insightsv1.QueryRequest{ /* spec, time range, granularity */ })
+trend, err := client.Insights.Query(ctx,
+	insightsv1.QueryRequest_builder{ /* spec, time range, granularity */ }.Build())
 
 // Drain on shutdown so no queued events or identifies are lost.
 err = client.Close(ctx)
@@ -94,7 +96,7 @@ err = client.Close(ctx)
 
 | Option       | Type              | Default            | Description                                                                                             |
 | ------------ | ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------- |
-| `APIKey`     | `string`          | none               | **Required.** Private project key (`prv_…`).                                                            |
+| `APIKey`     | `string`          | none               | **Required.** Private project key (`prv_...`).                                                          |
 | `Endpoint`   | `string`          | hosted endpoint    | Pug server origin.                                                                                      |
 | `Batch`      | `pug.BatchConfig` | see below          | Ingestion buffers, one each for events and identifies: `MaxSize` (100, capped at 1000), `MaxWait` (5s), `MaxQueueSize` (10,000). |
 | `OnError`    | `pug.OnError`     | none               | Dead-letter hook for queued events and identifies that couldn't be delivered.                          |
@@ -104,7 +106,7 @@ err = client.Close(ctx)
 
 ```go
 pug.New(pug.Options{
-	APIKey: apiKey, // required, prv_…
+	APIKey: apiKey, // required, prv_...
 	Batch:  pug.BatchConfig{MaxSize: 100, MaxWait: 5 * time.Second, MaxQueueSize: 10_000},
 	OnError: func(err error, lost pug.Undelivered) {
 		// dead-letter sink for lost.Events and lost.Identifies; err matches pug.ErrQueueOverflow
@@ -122,8 +124,8 @@ so it must be safe for concurrent use, return promptly, and not call `Flush` or 
 - `client.Track(distinctID, kind, opts...)`: enqueue an event; `opts` holds its property
   fields, `Properties` maps and settings. Never waits on the network.
 - `client.TrackWellKnown(distinctID, event, opts...)`: enqueue a well-known event from its typed
-  message (e.g. `&commoneventsv1.PurchaseProperties{...}`); the kind comes from the schema, and
-  fields or `Properties` in `opts` ride along as custom properties.
+  message (e.g. `commoneventsv1.PurchaseProperties_builder{...}.Build()`); the kind comes from
+  the schema, and fields or `Properties` in `opts` ride along as custom properties.
 - `client.Identify(externalID, opts...)`: queue a create-or-update of a profile; `opts` holds its
   trait fields, named traits, `Traits` maps and settings. Never waits on the network.
 - `client.Flush(ctx)`: send the queued events and identifies now.
@@ -164,8 +166,8 @@ A NaN or ±Inf trait is dropped with a warning, and the rest of the identify sti
 `Track` options: `pug.WithTimestamp(t)`, `pug.WithSessionID(id)` (overrides the per-client
 session; it must be a UUID, or it's ignored with a warning), `pug.WithLocation(loc)` (the
 visitor's location, see below).
-`Identify` options: `pug.WithAnonymousID(id)` (must start with `anon-`; triggers anon→identified
-merge), `pug.WithDeviceID(id)`.
+`Identify` options: `pug.WithAnonymousID(id)` (must start with `anon-`; triggers an
+anonymous-to-identified merge), `pug.WithDeviceID(id)`.
 A `distinctID` or `externalID` starting with `cookieless-` or `crawler-`, prefixes the server
 reserves for ids it derives itself, is logged and dropped.
 
@@ -229,7 +231,9 @@ These run in your control flow:
 
 Requests and responses are the generated protobuf types under `gen/`
 (`github.com/pug-sh/sdk-go/gen/shared/insights/v1`, `.../shared/activity/v1`,
-`.../shared/profiles/v1`, `.../common/v1`).
+`.../shared/profiles/v1`, `.../common/v1`). They use protobuf-go's
+[Opaque API](https://protobuf.dev/reference/go/opaque-migration/): build a message with its
+builder (`insightsv1.QueryRequest_builder{...}.Build()`) or its setters, and read it with getters.
 
 Reads leave out traffic tagged as a bot at ingest unless you ask for it: pass
 `pug.IncludeBots()` to `Profiles.Get` and `GetByExternalID`, or set `IncludeBots` on the request.

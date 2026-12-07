@@ -20,14 +20,14 @@ type ProfilesClient struct{ c *Client }
 // Get returns the profile with the given Pug profile id.
 func (p *ProfilesClient) Get(ctx context.Context, id string, opts ...GetOption) (*profilesv1.Profile, error) {
 	o := getOpts(opts)
-	res, err := unary(ctx, p.c, &profilesv1.GetRequest{Id: proto.String(id), IncludeBots: o.includeBots}, p.c.rpc.profiles.Get)
+	res, err := unary(ctx, p.c, profilesv1.GetRequest_builder{Id: proto.String(id), IncludeBots: o.includeBots}.Build(), p.c.rpc.profiles.Get)
 	return res.GetProfile(), err
 }
 
 // GetByExternalID returns the profile with the external id your application assigned it.
 func (p *ProfilesClient) GetByExternalID(ctx context.Context, externalID string, opts ...GetOption) (*profilesv1.Profile, error) {
 	o := getOpts(opts)
-	req := &profilesv1.GetByExternalIdRequest{ExternalId: proto.String(externalID), IncludeBots: o.includeBots}
+	req := profilesv1.GetByExternalIdRequest_builder{ExternalId: proto.String(externalID), IncludeBots: o.includeBots}.Build()
 	res, err := unary(ctx, p.c, req, p.c.rpc.profiles.GetByExternalId)
 	return res.GetProfile(), err
 }
@@ -35,7 +35,7 @@ func (p *ProfilesClient) GetByExternalID(ctx context.Context, externalID string,
 // Delete erases the profile with the given id. Erasure completes asynchronously; the response
 // carries the request id to track it by.
 func (p *ProfilesClient) Delete(ctx context.Context, id string) (*profilesv1.DeleteResponse, error) {
-	return unary(ctx, p.c, &profilesv1.DeleteRequest{Id: proto.String(id)}, p.c.rpc.profiles.Delete)
+	return unary(ctx, p.c, profilesv1.DeleteRequest_builder{Id: proto.String(id)}.Build(), p.c.rpc.profiles.Delete)
 }
 
 // List iterates over the profiles matching req, fetching pages as it goes; a nil req lists

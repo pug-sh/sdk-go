@@ -36,10 +36,17 @@ diff. Builds and CI never touch the BSR: they compile the committed snapshot, an
 fresh `make protos` differs from it.
 
 `buf.gen.yaml` keeps the upstream Go package names (`eventsv1`, `commoneventsv1`,
-`sdkprofilesv1`, …) under the `github.com/pug-sh/sdk-go/gen` prefix. It does **not** generate
+`sdkprofilesv1`, ...) under the `github.com/pug-sh/sdk-go/gen` prefix. It does **not** generate
 `buf/validate/validate.proto`: protovalidate-go links its own copy, and a second registration of
 the same file panics at init, so imports of it point at
 `buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate` instead.
+
+The generated types use protobuf-go's Opaque API (`default_api_level=API_OPAQUE`). The flag
+covers the Edition 2023 schemas in `proto/`. Edition 2024 schemas default to the Opaque API and
+protoc-gen-go ignores the flag for them, so moving `PROTO_COMMIT` to one keeps the same API. Code
+here builds messages with builders, except in `internal/ingest`'s property value helpers, which
+run for every property of every event: there setters save the allocation a builder spends on
+each oneof scalar.
 
 The same applies to any program that links two copies of the pug protos (this module's `gen/`
 alongside the monorepo's `internal/gen`, say): protobuf-go refuses the duplicate registration
@@ -89,8 +96,8 @@ The root package is the public API only. Everything between `Track` and the wire
 | File                          | Responsibility                                                            |
 | ----------------------------- | ------------------------------------------------------------------------- |
 | `client.go`                   | `Client`, `Options`, `New`, `Kind`: ingestion (`Track`/`TrackWellKnown`/`Identify`) and lifecycle; Connect clients with the `x-api-key` interceptor; the `BatchCreate` sink and the identify sink, which falls back to one `Identify` per item when `BatchIdentify` answers `Unimplemented`. Both report the items the server refused as an `ingest.RefusedError`. |
-| `fields.go`                   | `Field` and its constructors (`String`, `Int`, …); the named traits (`Name`, `FirstName`, …). |
-| `options.go`                  | `TrackOption`/`IdentifyOption`, `Properties`, `Traits`, the `With…` options, `Location`. |
+| `fields.go`                   | `Field` and its constructors (`String`, `Int`, ...); the named traits (`Name`, `FirstName`, ...). |
+| `options.go`                  | `TrackOption`/`IdentifyOption`, `Properties`, `Traits`, the `With...` options, `Location`. |
 | `reads.go`                    | `Profiles`/`Activity`/`Insights` read facades.                            |
 | `errors.go`                   | `Error`, its per-code sentinels, and its normalization from Connect errors; the `OnError` sentinels. |
 | `doc.go`, `version.go`        | Package docs; SDK version.                                                |
@@ -130,7 +137,7 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
   `Properties` and `Traits` implement `TrackOption` and `IdentifyOption`: optional like
   sdk-node's `props?`, in any position, and merged when given more than once.
 - **Errors match by code.** `*Error` has an `Is` method and a sentinel per Connect code
-  (`ErrNotFound`, …), and `OnError` gets a failed send as an `*Error` where sdk-node passes the
+  (`ErrNotFound`, ...), and `OnError` gets a failed send as an `*Error` where sdk-node passes the
   raw `ConnectError`, so one `errors.Is` check works for reads and dead letters. The events or
   identifies the server refused come with an `*Error` matching `ErrInvalidArgument`, the code a
   server before v0.0.55 refused their whole batch with, where sdk-node passes a `RefusedError`.
@@ -139,7 +146,7 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
   still goes out as a custom property. Unlike sdk-python, the warning comes before validation, so
   it also shows when the slip leaves a required field unset and the event is dropped.
 - **Typed call shape.** sdk-node takes plain objects for props and traits. Here they are fields
-  (`pug.String`, `pug.Int`, …) in the same variadic list as the `With…` options, with
+  (`pug.String`, `pug.Int`, ...) in the same variadic list as the `With...` options, with
   `Properties`/`Traits` maps for run-time keys, and the kind is a `Kind`, so a swapped distinct ID
   and kind fails to compile. Named traits (`Name`, `FirstName`, `LastName`, `Email`, `Avatar`)
   write the keys the dashboard reads.

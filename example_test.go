@@ -24,7 +24,8 @@ func Example() {
 	ctx := context.Background()
 
 	client.Track("user_42", "order.completed", pug.Float("amount", 49.0), pug.String("currency", "USD"))
-	client.TrackWellKnown("user_42", &commoneventsv1.FeatureUsedProperties{FeatureId: proto.String("export")})
+	client.TrackWellKnown("user_42",
+		commoneventsv1.FeatureUsedProperties_builder{FeatureId: proto.String("export")}.Build())
 	client.Identify("user_42", pug.Email("ada@example.com"), pug.String("plan", "pro"))
 
 	profile, err := client.Profiles.GetByExternalID(ctx, "user_42")
@@ -60,11 +61,11 @@ func ExampleClient_TrackWellKnown() {
 	client, _ := pug.New(pug.Options{APIKey: os.Getenv("PUG_API_KEY")})
 	defer client.Close(context.Background())
 
-	client.TrackWellKnown("user_42", &commoneventsv1.PurchaseProperties{
+	client.TrackWellKnown("user_42", commoneventsv1.PurchaseProperties_builder{
 		Amount:   proto.Float64(49),
 		Currency: proto.String("USD"),
 		OrderId:  proto.String("ord_1"),
-	}, pug.String("coupon", "FALL25"))
+	}.Build(), pug.String("coupon", "FALL25"))
 }
 
 func ExampleClient_Close() {

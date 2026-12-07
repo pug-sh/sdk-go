@@ -24,7 +24,9 @@ import (
 
 var errUnavailable = connect.NewError(connect.CodeUnavailable, errors.New("unavailable"))
 
-func ev(id int) *eventsv1.Event { return &eventsv1.Event{EventId: proto.String(strconv.Itoa(id))} }
+func ev(id int) *eventsv1.Event {
+	return eventsv1.Event_builder{EventId: proto.String(strconv.Itoa(id))}.Build()
+}
 
 func ids(events []*eventsv1.Event) string {
 	out := make([]string, len(events))
@@ -113,7 +115,7 @@ func TestBatchNamesItsItemsInLogs(t *testing.T) {
 		s := sinkFunc[*sdkprofilesv1.IdentifyRequest](func(context.Context, []*sdkprofilesv1.IdentifyRequest) error { return perm })
 		l, log := newLogs()
 		b := NewBatcher[*sdkprofilesv1.IdentifyRequest](s, smallBatch, nil, log, 10*time.Second, IdentifyItems)
-		b.Enqueue(&sdkprofilesv1.IdentifyRequest{ExternalId: proto.String("user_1")})
+		b.Enqueue(sdkprofilesv1.IdentifyRequest_builder{ExternalId: proto.String("user_1")}.Build())
 		_ = b.Flush(t.Context())
 		if got := l.find(t, slog.LevelError, "permanent send failure; identifies dropped").attrs["identifies"]; got != int64(1) {
 			t.Errorf("identifies = %v", got)
@@ -356,12 +358,13 @@ func TestBatchSplitsIntoMaxSizeChunks(t *testing.T) {
 
 func TestBatchSplitsByBytes(t *testing.T) {
 	big := func(id int) *eventsv1.Event {
-		e := ev(id)
-		e.CustomProperties = map[string]*commonv1.PropertyValue{}
 		value := strings.Repeat("x", maxStringBytes)
+		props := make(map[string]*commonv1.PropertyValue, 1500)
 		for i := range 1500 {
-			e.CustomProperties[fmt.Sprintf("p%04d", i)] = stringValue(Logger{}, value)
+			props[fmt.Sprintf("p%04d", i)] = stringValue(Logger{}, value)
 		}
+		e := ev(id)
+		e.SetCustomProperties(props)
 		return e
 	}
 	b := &Batcher[*eventsv1.Event]{maxSize: 100}
