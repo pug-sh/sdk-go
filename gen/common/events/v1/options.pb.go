@@ -11,7 +11,6 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	descriptorpb "google.golang.org/protobuf/types/descriptorpb"
 	reflect "reflect"
-	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -87,11 +86,6 @@ func (x Platform) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use Platform.Descriptor instead.
-func (Platform) EnumDescriptor() ([]byte, []int) {
-	return file_common_events_v1_options_proto_rawDescGZIP(), []int{0}
-}
-
 var file_common_events_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MessageOptions)(nil),
@@ -149,18 +143,6 @@ const file_common_events_v1_options_proto_rawDesc = "" +
 	"\x03pii\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\bR\x03pii:[\n" +
 	"\tplatforms\x12\x1f.google.protobuf.MessageOptions\x18҆\x03 \x03(\x0e2\x1a.common.events.v1.PlatformR\tplatformsB\xc4\x01\n" +
 	"\x14com.common.events.v1B\fOptionsProtoP\x01Z<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1b\beditionsp\xe8\a"
-
-var (
-	file_common_events_v1_options_proto_rawDescOnce sync.Once
-	file_common_events_v1_options_proto_rawDescData []byte
-)
-
-func file_common_events_v1_options_proto_rawDescGZIP() []byte {
-	file_common_events_v1_options_proto_rawDescOnce.Do(func() {
-		file_common_events_v1_options_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_common_events_v1_options_proto_rawDesc), len(file_common_events_v1_options_proto_rawDesc)))
-	})
-	return file_common_events_v1_options_proto_rawDescData
-}
 
 var file_common_events_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_common_events_v1_options_proto_goTypes = []any{

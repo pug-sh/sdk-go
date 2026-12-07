@@ -50,17 +50,14 @@ func mustTrack(t *testing.T, kind string, props Properties, opts ...Options) (*e
 
 func strOf(t *testing.T, pv *commonv1.PropertyValue) string {
 	t.Helper()
-	v, ok := pv.GetValue().(*commonv1.PropertyValue_StringValue)
-	if !ok {
+	if !pv.HasStringValue() {
 		t.Fatalf("got %v, want a string value", pv)
 	}
-	return v.StringValue
+	return pv.GetStringValue()
 }
 
 func durationOf(seconds int64, nanos int32) *commonv1.PropertyValue {
-	return &commonv1.PropertyValue{Value: &commonv1.PropertyValue_DurationValue{
-		DurationValue: &durationpb.Duration{Seconds: seconds, Nanos: nanos},
-	}}
+	return commonv1.PropertyValue_builder{DurationValue: &durationpb.Duration{Seconds: seconds, Nanos: nanos}}.Build()
 }
 
 func keys(m map[string]*commonv1.PropertyValue) []string {
@@ -87,7 +84,7 @@ func TestCustomEventMapsPropertyTypes(t *testing.T) {
 	if cp["ratio"].GetDoubleValue() != 1.5 {
 		t.Errorf("ratio = %v, want double 1.5", cp["ratio"])
 	}
-	if _, ok := cp["ok"].GetValue().(*commonv1.PropertyValue_BoolValue); !ok {
+	if !cp["ok"].HasBoolValue() {
 		t.Errorf("ok = %v, want a bool", cp["ok"])
 	}
 	if got := strOf(t, cp["name"]); got != "hello" {
@@ -315,10 +312,10 @@ func TestWellKnownFieldsUseTheirProtoType(t *testing.T) {
 func TestWellKnownWholeNumberDoubleStaysDouble(t *testing.T) {
 	ev, _ := mustTrack(t, "purchase", Properties{"amount": 10, "quantity": 1.0, "currency": "USD"})
 	cp := ev.GetCustomProperties()
-	if _, ok := cp["amount"].GetValue().(*commonv1.PropertyValue_DoubleValue); !ok {
+	if !cp["amount"].HasDoubleValue() {
 		t.Errorf("amount = %v, want a double", cp["amount"])
 	}
-	if _, ok := cp["quantity"].GetValue().(*commonv1.PropertyValue_IntValue); !ok {
+	if !cp["quantity"].HasIntValue() {
 		t.Errorf("quantity = %v, want an int", cp["quantity"])
 	}
 }
@@ -349,7 +346,7 @@ func TestWellKnownProtoNameGetsAHint(t *testing.T) {
 	}
 
 	l, log := newLogs()
-	refund := &commoneventsv1.OrderRefundedProperties{Amount: proto.Float64(5)}
+	refund := commoneventsv1.OrderRefundedProperties_builder{Amount: proto.Float64(5)}.Build()
 	if testBuilder(log).BuildWellKnown("order_refunded", "user_1", refund.ProtoReflect(), Properties{"order_id": "o1"}, Options{}) != nil {
 		t.Fatal("want the typed event dropped")
 	}
@@ -513,9 +510,9 @@ func TestWellKnownDurationIsCopied(t *testing.T) {
 	}
 
 	_, log := newLogs()
-	msg := &commoneventsv1.VideoPlayProperties{VideoId: proto.String("v1"), Position: durationpb.New(90 * time.Second)}
+	msg := commoneventsv1.VideoPlayProperties_builder{VideoId: proto.String("v1"), Position: durationpb.New(90 * time.Second)}.Build()
 	typed := testBuilder(log).BuildWellKnown("video_play", "user_1", msg.ProtoReflect(), nil, Options{})
-	msg.Position.Seconds = 1
+	msg.GetPosition().Seconds = 1
 	if got := typed.GetCustomProperties()["position"]; !proto.Equal(got, durationOf(90, 0)) {
 		t.Errorf("typed position = %v, want 90s", got)
 	}
@@ -533,7 +530,7 @@ func TestWellKnownDurationOutOfRangeDropsTheEvent(t *testing.T) {
 		}
 
 		l, log := newLogs()
-		msg := &commoneventsv1.VideoPlayProperties{VideoId: proto.String("v1"), Position: position}
+		msg := commoneventsv1.VideoPlayProperties_builder{VideoId: proto.String("v1"), Position: position}.Build()
 		if testBuilder(log).BuildWellKnown("video_play", "user_1", msg.ProtoReflect(), nil, Options{}) != nil {
 			t.Fatalf("%v: want the typed event dropped", position)
 		}
@@ -553,7 +550,7 @@ func TestWellKnownDurationAddingUpBelowZeroFailsValidation(t *testing.T) {
 	l.find(t, slog.LevelError, "properties failed validation")
 
 	l, log := newLogs()
-	msg := &commoneventsv1.VideoPlayProperties{VideoId: proto.String("v1"), Position: position}
+	msg := commoneventsv1.VideoPlayProperties_builder{VideoId: proto.String("v1"), Position: position}.Build()
 	if testBuilder(log).BuildWellKnown("video_play", "user_1", msg.ProtoReflect(), nil, Options{}) != nil {
 		t.Fatal("want the typed event dropped")
 	}
@@ -588,11 +585,11 @@ func TestUnsetDurationDoesNotWarn(t *testing.T) {
 
 func TestTypedEventMatchesTheUntypedOne(t *testing.T) {
 	_, log := newLogs()
-	msg := &commoneventsv1.VideoSeekedProperties{
+	msg := commoneventsv1.VideoSeekedProperties_builder{
 		VideoId:      proto.String("v1"),
 		FromPosition: durationpb.New(5 * time.Second),
 		ToPosition:   durationpb.New(9500 * time.Millisecond),
-	}
+	}.Build()
 	b := testBuilder(log)
 	typed := b.BuildWellKnown("video_seeked", "user_1", msg.ProtoReflect(), Properties{"source": "scrubber"}, Options{})
 	untyped := b.Build("video_seeked", "user_1", Properties{
@@ -601,7 +598,7 @@ func TestTypedEventMatchesTheUntypedOne(t *testing.T) {
 	if typed == nil || untyped == nil {
 		t.Fatal("event dropped")
 	}
-	if !proto.Equal(&eventsv1.Event{CustomProperties: typed.GetCustomProperties()}, &eventsv1.Event{CustomProperties: untyped.GetCustomProperties()}) {
+	if !proto.Equal(eventsv1.Event_builder{CustomProperties: typed.GetCustomProperties()}.Build(), eventsv1.Event_builder{CustomProperties: untyped.GetCustomProperties()}.Build()) {
 		t.Errorf("typed %v != untyped %v", typed.GetCustomProperties(), untyped.GetCustomProperties())
 	}
 }
@@ -662,7 +659,7 @@ func TestLocationRendersEveryField(t *testing.T) {
 func TestLocationCoordinatesAreAlwaysDoubles(t *testing.T) {
 	ev, _ := location(t, Location{Coordinates: &Coordinates{Latitude: 52, Longitude: 13}})
 	for _, key := range []string{"$latitude", "$longitude"} {
-		if _, ok := ev.GetAutoProperties()[key].GetValue().(*commonv1.PropertyValue_DoubleValue); !ok {
+		if !ev.GetAutoProperties()[key].HasDoubleValue() {
 			t.Errorf("%s = %v, want a double", key, ev.GetAutoProperties()[key])
 		}
 	}

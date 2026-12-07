@@ -44,7 +44,7 @@ const (
 
 // Options configures a [Client]. Only APIKey is required.
 type Options struct {
-	// APIKey is the project's private API key (prv_…).
+	// APIKey is the project's private API key (prv_...).
 	APIKey string
 	// Endpoint is the Pug server origin. Defaults to the hosted endpoint.
 	Endpoint string
@@ -176,8 +176,8 @@ func newClient(rpc rpcClients, opts Options, sessionID string) *Client {
 type Kind string
 
 // Track enqueues an event of kind for distinctID and returns without waiting on the network: a
-// background goroutine sends events in batches. Its properties are fields (String, Int, …) and
-// Properties maps, in the same list as the With… options. It never fails: invalid input is
+// background goroutine sends events in batches. Its properties are fields (String, Int, ...) and
+// Properties maps, in the same list as the With... options. It never fails: invalid input is
 // logged and dropped.
 //
 // For a well-known kind such as "purchase", properties are checked against the event's schema,
@@ -196,7 +196,8 @@ func (c *Client) Track(distinctID string, kind Kind, opts ...TrackOption) {
 }
 
 // TrackWellKnown enqueues a well-known event from its typed properties message, such as
-// &commoneventsv1.PurchaseProperties{...}; the kind comes from the message's schema.
+// commoneventsv1.PurchaseProperties_builder{...}.Build(); the kind comes from the message's
+// schema.
 // [Field]s and [Properties] among opts are sent as custom properties alongside the typed
 // fields, except one keyed by a typed field's JSON name, which is dropped. Like Track, it never
 // fails: invalid input is logged and dropped.
@@ -240,8 +241,8 @@ func (c *Client) accept(distinctID, kind string) bool {
 // Identify queues a create-or-update of the profile for externalID and returns without waiting
 // on the network: a background goroutine sends identifies in batches with BatchIdentify, or
 // with one Identify call each on a server that predates it. Its traits are fields (String,
-// Int, …), named traits (Name, FirstName, LastName, Email, Avatar) and Traits maps, in the same
-// list as the With… options, and are shallow-merged into the stored properties. It never
+// Int, ...), named traits (Name, FirstName, LastName, Email, Avatar) and Traits maps, in the same
+// list as the With... options, and are shallow-merged into the stored properties. It never
 // fails: invalid input is logged and dropped, and an identify that can't be delivered is
 // reported to OnError.
 func (c *Client) Identify(externalID string, opts ...IdentifyOption) {
@@ -259,12 +260,12 @@ func (c *Client) Identify(externalID string, opts ...IdentifyOption) {
 		c.log.Error("Identify ids must be valid UTF-8")
 		return
 	}
-	req := &sdkprofilesv1.IdentifyRequest{ExternalId: proto.String(externalID)}
+	req := sdkprofilesv1.IdentifyRequest_builder{ExternalId: proto.String(externalID)}.Build()
 	if o.anonymousID != "" {
-		req.AnonymousId = proto.String(o.anonymousID)
+		req.SetAnonymousId(o.anonymousID)
 	}
 	if o.deviceID != "" {
-		req.DeviceId = proto.String(o.deviceID)
+		req.SetDeviceId(o.deviceID)
 	}
 	o.traits = c.dropNonFinite(o.traits)
 	if len(o.traits) > 0 {
@@ -273,7 +274,7 @@ func (c *Client) Identify(externalID string, opts ...IdentifyOption) {
 			c.log.Error("Identify traits must be JSON-serializable", "err", err)
 			return
 		}
-		req.Traits = s
+		req.SetTraits(s)
 	}
 	if err := protovalidate.GlobalValidator.Validate(req); err != nil {
 		c.log.Error("invalid identify request", "violations", ingest.Violations(err))
@@ -417,7 +418,7 @@ type eventSink struct {
 }
 
 func (s eventSink) Send(ctx context.Context, events []*eventsv1.Event) error {
-	res, err := s.client.BatchCreate(ctx, connect.NewRequest(&eventsv1.BatchCreateRequest{Events: events}))
+	res, err := s.client.BatchCreate(ctx, connect.NewRequest(eventsv1.BatchCreateRequest_builder{Events: events}.Build()))
 	if err != nil {
 		return err
 	}
@@ -472,7 +473,7 @@ type identifySink struct {
 
 func (s *identifySink) Send(ctx context.Context, items []*Identify) error {
 	if !s.unbatched.Load() {
-		res, err := s.client.BatchIdentify(ctx, connect.NewRequest(&sdkprofilesv1.BatchIdentifyRequest{Identifies: items}))
+		res, err := s.client.BatchIdentify(ctx, connect.NewRequest(sdkprofilesv1.BatchIdentifyRequest_builder{Identifies: items}.Build()))
 		switch {
 		case err == nil:
 			return refused(res.Msg.GetInvalidIdentifies(), len(items), "identifies", func(i int) string { return strconv.Quote(items[i].GetExternalId()) })

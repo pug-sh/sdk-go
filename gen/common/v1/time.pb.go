@@ -12,7 +12,6 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
-	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -88,17 +87,12 @@ func (x TimeRangePreset) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use TimeRangePreset.Descriptor instead.
-func (TimeRangePreset) EnumDescriptor() ([]byte, []int) {
-	return file_common_v1_time_proto_rawDescGZIP(), []int{0}
-}
-
 type TimeRange struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	From          *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=from" json:"from,omitempty"`
-	To            *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=to" json:"to,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_From *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=from"`
+	xxx_hidden_To   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=to"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *TimeRange) Reset() {
@@ -126,23 +120,64 @@ func (x *TimeRange) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TimeRange.ProtoReflect.Descriptor instead.
-func (*TimeRange) Descriptor() ([]byte, []int) {
-	return file_common_v1_time_proto_rawDescGZIP(), []int{0}
-}
-
 func (x *TimeRange) GetFrom() *timestamppb.Timestamp {
 	if x != nil {
-		return x.From
+		return x.xxx_hidden_From
 	}
 	return nil
 }
 
 func (x *TimeRange) GetTo() *timestamppb.Timestamp {
 	if x != nil {
-		return x.To
+		return x.xxx_hidden_To
 	}
 	return nil
+}
+
+func (x *TimeRange) SetFrom(v *timestamppb.Timestamp) {
+	x.xxx_hidden_From = v
+}
+
+func (x *TimeRange) SetTo(v *timestamppb.Timestamp) {
+	x.xxx_hidden_To = v
+}
+
+func (x *TimeRange) HasFrom() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_From != nil
+}
+
+func (x *TimeRange) HasTo() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_To != nil
+}
+
+func (x *TimeRange) ClearFrom() {
+	x.xxx_hidden_From = nil
+}
+
+func (x *TimeRange) ClearTo() {
+	x.xxx_hidden_To = nil
+}
+
+type TimeRange_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	From *timestamppb.Timestamp
+	To   *timestamppb.Timestamp
+}
+
+func (b0 TimeRange_builder) Build() *TimeRange {
+	m0 := &TimeRange{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_From = b.From
+	x.xxx_hidden_To = b.To
+	return m0
 }
 
 var File_common_v1_time_proto protoreflect.FileDescriptor
@@ -167,18 +202,6 @@ const file_common_v1_time_proto_rawDesc = "" +
 	"\x1fTIME_RANGE_PRESET_LAST_365_DAYS\x10\tB\x90\x01\n" +
 	"\rcom.common.v1B\tTimeProtoP\x01Z/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
 	"Common::V1b\beditionsp\xe8\a"
-
-var (
-	file_common_v1_time_proto_rawDescOnce sync.Once
-	file_common_v1_time_proto_rawDescData []byte
-)
-
-func file_common_v1_time_proto_rawDescGZIP() []byte {
-	file_common_v1_time_proto_rawDescOnce.Do(func() {
-		file_common_v1_time_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_common_v1_time_proto_rawDesc), len(file_common_v1_time_proto_rawDesc)))
-	})
-	return file_common_v1_time_proto_rawDescData
-}
 
 var file_common_v1_time_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_common_v1_time_proto_msgTypes = make([]protoimpl.MessageInfo, 1)

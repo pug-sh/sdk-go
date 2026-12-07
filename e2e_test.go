@@ -72,18 +72,18 @@ func (s *pugServer) BatchCreate(_ context.Context, req *connect.Request[eventsv1
 	var kept []*eventsv1.Event
 	for i, ev := range req.Msg.GetEvents() {
 		if s.refuseKind != "" && ev.GetKind() == s.refuseKind {
-			res.InvalidEvents = append(res.InvalidEvents, &eventsv1.InvalidEvent{
+			res.SetInvalidEvents(append(res.GetInvalidEvents(), eventsv1.InvalidEvent_builder{
 				Index: proto.Uint32(uint32(i)), Violations: []string{"event.kind: refused"},
-			})
+			}.Build()))
 			continue
 		}
 		kept = append(kept, ev)
 	}
 	s.batches = append(s.batches, kept)
-	res.Accepted = proto.Uint32(uint32(len(kept)))
-	if n := len(res.InvalidEvents); n > 0 {
-		res.Dropped = proto.Uint32(uint32(n))
-		res.DroppedByReason = map[string]uint32{"invalid_event": uint32(n)}
+	res.SetAccepted(uint32(len(kept)))
+	if n := len(res.GetInvalidEvents()); n > 0 {
+		res.SetDropped(uint32(n))
+		res.SetDroppedByReason(map[string]uint32{"invalid_event": uint32(n)})
 	}
 	return connect.NewResponse(res), nil
 }
@@ -102,28 +102,29 @@ func (s *pugServer) BatchIdentify(_ context.Context, req *connect.Request[sdkpro
 	defer s.mu.Unlock()
 	items := req.Msg.GetIdentifies()
 	s.identifies = append(s.identifies, items...)
-	return connect.NewResponse(&sdkprofilesv1.BatchIdentifyResponse{Accepted: proto.Uint32(uint32(len(items)))}), nil
+	return connect.NewResponse(sdkprofilesv1.BatchIdentifyResponse_builder{Accepted: proto.Uint32(uint32(len(items)))}.Build()), nil
 }
 
 func (s *pugServer) Get(_ context.Context, req *connect.Request[profilesv1.GetRequest]) (*connect.Response[profilesv1.GetResponse], error) {
 	if req.Msg.GetId() != "p1" {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("profile not found"))
 	}
-	return connect.NewResponse(&profilesv1.GetResponse{Profile: &profilesv1.Profile{Id: proto.String("p1")}}), nil
+	return connect.NewResponse(profilesv1.GetResponse_builder{Profile: profilesv1.Profile_builder{Id: proto.String("p1")}.Build()}.Build()), nil
 }
 
 func (s *pugServer) GetByExternalId(_ context.Context, req *connect.Request[profilesv1.GetByExternalIdRequest]) (*connect.Response[profilesv1.GetByExternalIdResponse], error) {
 	s.mu.Lock()
 	s.lastGet = req.Msg
 	s.mu.Unlock()
-	return connect.NewResponse(&profilesv1.GetByExternalIdResponse{Profile: &profilesv1.Profile{ExternalId: req.Msg.ExternalId}}), nil
+	profile := profilesv1.Profile_builder{ExternalId: proto.String(req.Msg.GetExternalId())}.Build()
+	return connect.NewResponse(profilesv1.GetByExternalIdResponse_builder{Profile: profile}.Build()), nil
 }
 
 func (s *pugServer) Delete(context.Context, *connect.Request[profilesv1.DeleteRequest]) (*connect.Response[profilesv1.DeleteResponse], error) {
-	return connect.NewResponse(&profilesv1.DeleteResponse{
+	return connect.NewResponse(profilesv1.DeleteResponse_builder{
 		RequestId: proto.String("req_1"),
 		Status:    profilesv1.ComplianceRequestStatus_COMPLIANCE_REQUEST_STATUS_PENDING.Enum(),
-	}), nil
+	}.Build()), nil
 }
 
 func (s *pugServer) List(_ context.Context, req *connect.Request[profilesv1.ListRequest], stream *connect.ServerStream[profilesv1.ListResponse]) error {
@@ -132,7 +133,7 @@ func (s *pugServer) List(_ context.Context, req *connect.Request[profilesv1.List
 	pages, listErr := s.listPages, s.listErr
 	s.mu.Unlock()
 	for _, page := range pages {
-		if err := stream.Send(&profilesv1.ListResponse{Profiles: page}); err != nil {
+		if err := stream.Send(profilesv1.ListResponse_builder{Profiles: page}.Build()); err != nil {
 			return err
 		}
 	}
@@ -162,11 +163,11 @@ func (s activityServer) GetProfileStats(ctx context.Context, _ *connect.Request[
 }
 
 func (insightsServer) GetFilterSchema(context.Context, *connect.Request[commonv1.GetFilterSchemaRequest]) (*connect.Response[commonv1.GetFilterSchemaResponse], error) {
-	return connect.NewResponse(&commonv1.GetFilterSchemaResponse{Events: []*commonv1.EventNameMeta{{Name: proto.String("purchase")}}}), nil
+	return connect.NewResponse(commonv1.GetFilterSchemaResponse_builder{Events: []*commonv1.EventNameMeta{commonv1.EventNameMeta_builder{Name: proto.String("purchase")}.Build()}}.Build()), nil
 }
 
 func (insightsServer) Query(context.Context, *connect.Request[insightsv1.QueryRequest]) (*connect.Response[insightsv1.QueryResponse], error) {
-	return connect.NewResponse(&insightsv1.QueryResponse{Result: &insightsv1.QueryResponse_Trends{Trends: &insightsv1.TrendsResult{}}}), nil
+	return connect.NewResponse(insightsv1.QueryResponse_builder{Trends: &insightsv1.TrendsResult{}}.Build()), nil
 }
 
 func startServer(t *testing.T, srv *pugServer, opts Options) (*Client, *logs) {
@@ -363,7 +364,7 @@ func profileIDs(t *testing.T, seq func(func(*profilesv1.Profile, error) bool), l
 func page(ids ...string) []*profilesv1.Profile {
 	out := make([]*profilesv1.Profile, len(ids))
 	for i, id := range ids {
-		out[i] = &profilesv1.Profile{Id: proto.String(id)}
+		out[i] = profilesv1.Profile_builder{Id: proto.String(id)}.Build()
 	}
 	return out
 }
@@ -398,7 +399,7 @@ func TestE2EDefaultTimeout(t *testing.T) {
 	srv := &pugServer{statsDelay: time.Second}
 	c, _ := startServer(t, srv, Options{Timeout: 50 * time.Millisecond})
 	start := time.Now()
-	_, err := c.Activity.ProfileStats(t.Context(), &activityv1.GetProfileStatsRequest{DistinctId: proto.String("p1")})
+	_, err := c.Activity.ProfileStats(t.Context(), activityv1.GetProfileStatsRequest_builder{DistinctId: proto.String("p1")}.Build())
 	if connect.CodeOf(err) != connect.CodeDeadlineExceeded || time.Since(start) > 900*time.Millisecond {
 		t.Errorf("ProfileStats = %v after %v, want the 50ms default to cut it", err, time.Since(start))
 	}
@@ -408,7 +409,7 @@ func TestE2EDefaultTimeout(t *testing.T) {
 	srv.mu.Unlock()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	if _, err := c.Activity.ProfileStats(ctx, &activityv1.GetProfileStatsRequest{DistinctId: proto.String("p1")}); err != nil {
+	if _, err := c.Activity.ProfileStats(ctx, activityv1.GetProfileStatsRequest_builder{DistinctId: proto.String("p1")}.Build()); err != nil {
 		t.Errorf("ProfileStats with the caller's deadline = %v", err)
 	}
 }

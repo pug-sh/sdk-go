@@ -11,7 +11,6 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
-	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -102,11 +101,6 @@ func (x FilterOperator) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use FilterOperator.Descriptor instead.
-func (FilterOperator) EnumDescriptor() ([]byte, []int) {
-	return file_common_v1_filters_proto_rawDescGZIP(), []int{0}
-}
-
 // LogicalOperator defines how conditions are combined.
 // Defaults to AND when unspecified.
 type LogicalOperator int32
@@ -153,20 +147,17 @@ func (x LogicalOperator) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use LogicalOperator.Descriptor instead.
-func (LogicalOperator) EnumDescriptor() ([]byte, []int) {
-	return file_common_v1_filters_proto_rawDescGZIP(), []int{1}
-}
-
 type PropertyFilter struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Property      *string                `protobuf:"bytes,1,opt,name=property" json:"property,omitempty"`
-	Operator      *FilterOperator        `protobuf:"varint,2,opt,name=operator,enum=common.v1.FilterOperator" json:"operator,omitempty"`
-	Value         *string                `protobuf:"bytes,3,opt,name=value" json:"value,omitempty"`
-	Values        []string               `protobuf:"bytes,4,rep,name=values" json:"values,omitempty"`
-	Source        *PropertySource        `protobuf:"varint,5,opt,name=source,enum=common.v1.PropertySource" json:"source,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Property    *string                `protobuf:"bytes,1,opt,name=property"`
+	xxx_hidden_Operator    FilterOperator         `protobuf:"varint,2,opt,name=operator,enum=common.v1.FilterOperator"`
+	xxx_hidden_Value       *string                `protobuf:"bytes,3,opt,name=value"`
+	xxx_hidden_Values      []string               `protobuf:"bytes,4,rep,name=values"`
+	xxx_hidden_Source      PropertySource         `protobuf:"varint,5,opt,name=source,enum=common.v1.PropertySource"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *PropertyFilter) Reset() {
@@ -194,54 +185,167 @@ func (x *PropertyFilter) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PropertyFilter.ProtoReflect.Descriptor instead.
-func (*PropertyFilter) Descriptor() ([]byte, []int) {
-	return file_common_v1_filters_proto_rawDescGZIP(), []int{0}
-}
-
 func (x *PropertyFilter) GetProperty() string {
-	if x != nil && x.Property != nil {
-		return *x.Property
+	if x != nil {
+		if x.xxx_hidden_Property != nil {
+			return *x.xxx_hidden_Property
+		}
+		return ""
 	}
 	return ""
 }
 
 func (x *PropertyFilter) GetOperator() FilterOperator {
-	if x != nil && x.Operator != nil {
-		return *x.Operator
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 1) {
+			return x.xxx_hidden_Operator
+		}
 	}
 	return FilterOperator_FILTER_OPERATOR_UNSPECIFIED
 }
 
 func (x *PropertyFilter) GetValue() string {
-	if x != nil && x.Value != nil {
-		return *x.Value
+	if x != nil {
+		if x.xxx_hidden_Value != nil {
+			return *x.xxx_hidden_Value
+		}
+		return ""
 	}
 	return ""
 }
 
 func (x *PropertyFilter) GetValues() []string {
 	if x != nil {
-		return x.Values
+		return x.xxx_hidden_Values
 	}
 	return nil
 }
 
 func (x *PropertyFilter) GetSource() PropertySource {
-	if x != nil && x.Source != nil {
-		return *x.Source
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 4) {
+			return x.xxx_hidden_Source
+		}
 	}
 	return PropertySource_PROPERTY_SOURCE_UNSPECIFIED
+}
+
+func (x *PropertyFilter) SetProperty(v string) {
+	x.xxx_hidden_Property = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+}
+
+func (x *PropertyFilter) SetOperator(v FilterOperator) {
+	x.xxx_hidden_Operator = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+}
+
+func (x *PropertyFilter) SetValue(v string) {
+	x.xxx_hidden_Value = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+}
+
+func (x *PropertyFilter) SetValues(v []string) {
+	x.xxx_hidden_Values = v
+}
+
+func (x *PropertyFilter) SetSource(v PropertySource) {
+	x.xxx_hidden_Source = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+}
+
+func (x *PropertyFilter) HasProperty() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *PropertyFilter) HasOperator() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *PropertyFilter) HasValue() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *PropertyFilter) HasSource() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *PropertyFilter) ClearProperty() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Property = nil
+}
+
+func (x *PropertyFilter) ClearOperator() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Operator = FilterOperator_FILTER_OPERATOR_UNSPECIFIED
+}
+
+func (x *PropertyFilter) ClearValue() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Value = nil
+}
+
+func (x *PropertyFilter) ClearSource() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Source = PropertySource_PROPERTY_SOURCE_UNSPECIFIED
+}
+
+type PropertyFilter_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Property *string
+	Operator *FilterOperator
+	Value    *string
+	Values   []string
+	Source   *PropertySource
+}
+
+func (b0 PropertyFilter_builder) Build() *PropertyFilter {
+	m0 := &PropertyFilter{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Property != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		x.xxx_hidden_Property = b.Property
+	}
+	if b.Operator != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		x.xxx_hidden_Operator = *b.Operator
+	}
+	if b.Value != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		x.xxx_hidden_Value = b.Value
+	}
+	x.xxx_hidden_Values = b.Values
+	if b.Source != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_Source = *b.Source
+	}
+	return m0
 }
 
 // EventFilter selects events by kind with optional per-event property filters.
 // Used across activity feeds, event explorer, and insights queries.
 type EventFilter struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          *string                `protobuf:"bytes,1,opt,name=kind" json:"kind,omitempty"`
-	Filters       []*PropertyFilter      `protobuf:"bytes,2,rep,name=filters" json:"filters,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Kind        *string                `protobuf:"bytes,1,opt,name=kind"`
+	xxx_hidden_Filters     *[]*PropertyFilter     `protobuf:"bytes,2,rep,name=filters"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *EventFilter) Reset() {
@@ -269,23 +373,63 @@ func (x *EventFilter) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use EventFilter.ProtoReflect.Descriptor instead.
-func (*EventFilter) Descriptor() ([]byte, []int) {
-	return file_common_v1_filters_proto_rawDescGZIP(), []int{1}
-}
-
 func (x *EventFilter) GetKind() string {
-	if x != nil && x.Kind != nil {
-		return *x.Kind
+	if x != nil {
+		if x.xxx_hidden_Kind != nil {
+			return *x.xxx_hidden_Kind
+		}
+		return ""
 	}
 	return ""
 }
 
 func (x *EventFilter) GetFilters() []*PropertyFilter {
 	if x != nil {
-		return x.Filters
+		if x.xxx_hidden_Filters != nil {
+			return *x.xxx_hidden_Filters
+		}
 	}
 	return nil
+}
+
+func (x *EventFilter) SetKind(v string) {
+	x.xxx_hidden_Kind = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *EventFilter) SetFilters(v []*PropertyFilter) {
+	x.xxx_hidden_Filters = &v
+}
+
+func (x *EventFilter) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *EventFilter) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Kind = nil
+}
+
+type EventFilter_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Kind    *string
+	Filters []*PropertyFilter
+}
+
+func (b0 EventFilter_builder) Build() *EventFilter {
+	m0 := &EventFilter{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Kind = b.Kind
+	}
+	x.xxx_hidden_Filters = &b.Filters
+	return m0
 }
 
 var File_common_v1_filters_proto protoreflect.FileDescriptor
@@ -333,18 +477,6 @@ const file_common_v1_filters_proto_rawDesc = "" +
 	"\x13LOGICAL_OPERATOR_OR\x10\x02B\x93\x01\n" +
 	"\rcom.common.v1B\fFiltersProtoP\x01Z/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
 	"Common::V1b\beditionsp\xe8\a"
-
-var (
-	file_common_v1_filters_proto_rawDescOnce sync.Once
-	file_common_v1_filters_proto_rawDescData []byte
-)
-
-func file_common_v1_filters_proto_rawDescGZIP() []byte {
-	file_common_v1_filters_proto_rawDescOnce.Do(func() {
-		file_common_v1_filters_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_common_v1_filters_proto_rawDesc), len(file_common_v1_filters_proto_rawDesc)))
-	})
-	return file_common_v1_filters_proto_rawDescData
-}
 
 var file_common_v1_filters_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_common_v1_filters_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
