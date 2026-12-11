@@ -14,6 +14,8 @@
 # commit, set PROTO_COMMIT below, then `make sync-protos && make protos` and review the diff.
 PROTO_MODULE := buf.build/pugsh/pug
 PROTO_COMMIT := 17a8a79d24394840a8ccc3fc7ea75f27
+# The version table protocolgen reads the SDK's protocol minors from.
+PROTOCOL_TABLE := proto/public/protocol/v1/table.proto
 
 # Re-vendor proto/ from the pinned BSR commit. `buf export` is a read-only download; --path is an
 # allowlist and buf pulls in transitive imports (buf/validate, google WKTs) automatically. Like
@@ -36,14 +38,21 @@ sync-protos:
 # `go tool`, pinned in go.mod. If the well-known-event catalog changes, the catalog golden test
 # fails until `go test ./internal/ingest -run TestWellKnownCatalogMatchesGolden -update` is run
 # and reviewed.
+#
+# Then refresh the protocol minors the SDK asks CheckCompatibility for: protocolgen reads the
+# vendored version table and rewrites protocol.json and minors.go. To call a new package, add it
+# to protocol.json's requires and run this.
 protos:
 	@command -v buf >/dev/null || { echo "buf CLI required: https://buf.build/docs/installation"; exit 1; }
 	buf generate
+	buf build proto --path $(PROTOCOL_TABLE) --exclude-imports --as-file-descriptor-set -o -#format=binpb \
+	  | go run ./internal/cmd/protocolgen
 
 # CI gate: the committed generated tree must match a fresh generate. In `ci`, `protos` runs
-# first (ordering guaranteed by .NOTPARALLEL), so this diff catches drift anywhere in gen/.
+# first (ordering guaranteed by .NOTPARALLEL), so this diff catches drift anywhere in gen/ and in
+# the protocol minors.
 check-codegen:
-	@git diff --exit-code -- gen \
+	@git diff --exit-code -- gen protocol.json minors.go \
 	  || { echo "codegen drift: run 'make protos' and commit"; exit 1; }
 
 # Print the newest commit on the module's main branch, to update PROTO_COMMIT above.
