@@ -13,11 +13,7 @@
 # never touch BSR (proto/ + gen/ are committed). To bump: run `make proto-latest` for the newest
 # commit, set PROTO_COMMIT below, then `make sync-protos && make protos` and review the diff.
 PROTO_MODULE := buf.build/pugsh/pug
-PROTO_COMMIT := 17a8a79d24394840a8ccc3fc7ea75f27
-# The first commit that carries public/protocol/v1. While PROTO_COMMIT predates it, sync-protos
-# takes that package from here; once PROTO_COMMIT carries it, the package comes with the rest and
-# this pin goes unused.
-PROTOCOL_COMMIT := 469145e8b75c4c4eab9c3632a609848c
+PROTO_COMMIT := 469145e8b75c4c4eab9c3632a609848c
 # The version table protocolgen reads the SDK's protocol minors from.
 PROTOCOL_TABLE := proto/public/protocol/v1/table.proto
 
@@ -25,7 +21,7 @@ PROTOCOL_TABLE := proto/public/protocol/v1/table.proto
 # allowlist and buf pulls in transitive imports (buf/validate, google WKTs) automatically. Like
 # sdk-node, this server SDK also vendors the shared/** services it reads from. Add a --path when
 # the SDK starts consuming a new package. A --path that matches nothing at the pinned commit is
-# skipped without an error, which is why public/protocol/v1 is checked for after the export.
+# skipped without an error.
 sync-protos:
 	@command -v buf >/dev/null || { echo "buf CLI required: https://buf.build/docs/installation"; exit 1; }
 	rm -rf proto
@@ -37,8 +33,6 @@ sync-protos:
 	  --path shared/activity/v1 \
 	  --path shared/insights/v1 \
 	  --path shared/profiles/v1
-	test -d proto/public/protocol/v1 || \
-	  buf export $(PROTO_MODULE):$(PROTOCOL_COMMIT) --output proto --exclude-imports --path public/protocol/v1
 	@echo "Synced SDK protos into proto/ at $(PROTO_COMMIT). Run 'make protos' to regenerate gen/."
 
 # Regenerate the committed Go code from the vendored proto/ mirror. The plugins run through

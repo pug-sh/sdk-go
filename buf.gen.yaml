@@ -29,8 +29,8 @@ managed:
       value: buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate
 plugins:
   # The Opaque Go API: messages are built with setters or Foo_builder{...}.Build() and read
-  # with getters. The flag covers the Edition 2023 schemas in proto/; Edition 2024 schemas
-  # default to the Opaque API, and protoc-gen-go ignores the flag for them.
+  # with getters. It is the default for the Edition 2024 schemas in proto/, and protoc-gen-go
+  # ignores the flag for them; the flag would keep a schema from an earlier edition on it.
   - local: ["go", "tool", "protoc-gen-go"]
     out: gen
     opt:

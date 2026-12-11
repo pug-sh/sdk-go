@@ -283,13 +283,13 @@ type PropertyValue_builder struct {
 	// Cap property string values at 1024 Unicode codepoints. Large blobs
 	// (logs, raw payloads, serialized JSON) should be hashed or referenced
 	// upstream rather than embedded as a property value. Note: max_len
-	// counts codepoints, not bytes — multi-byte UTF-8 (emoji, CJK) can
+	// counts codepoints, not bytes; multi-byte UTF-8 (emoji, CJK) can
 	// exceed 1 KiB on the wire at this limit. Switch to max_bytes if a
 	// hard byte cap is required. An event with a longer value is dropped
 	// as invalid_event, not truncated.
 	//
 	// Empty-string note: the filter expression cannot distinguish a
-	// custom_properties value of "" from an absent key — both project to ''
+	// custom_properties value of "" from an absent key; both project to ''
 	// in propertyExpr (filters.go), so EQUALS '' and IS_NOT_SET match
 	// identically. If the empty case is meaningful, encode it differently
 	// (e.g. a sentinel value) on the producer side.
@@ -350,13 +350,13 @@ type propertyValue_StringValue struct {
 	// Cap property string values at 1024 Unicode codepoints. Large blobs
 	// (logs, raw payloads, serialized JSON) should be hashed or referenced
 	// upstream rather than embedded as a property value. Note: max_len
-	// counts codepoints, not bytes — multi-byte UTF-8 (emoji, CJK) can
+	// counts codepoints, not bytes; multi-byte UTF-8 (emoji, CJK) can
 	// exceed 1 KiB on the wire at this limit. Switch to max_bytes if a
 	// hard byte cap is required. An event with a longer value is dropped
 	// as invalid_event, not truncated.
 	//
 	// Empty-string note: the filter expression cannot distinguish a
-	// custom_properties value of "" from an absent key — both project to ''
+	// custom_properties value of "" from an absent key; both project to ''
 	// in propertyExpr (filters.go), so EQUALS '' and IS_NOT_SET match
 	// identically. If the empty case is meaningful, encode it differently
 	// (e.g. a sentinel value) on the producer side.
@@ -404,7 +404,7 @@ var File_common_v1_property_value_proto protoreflect.FileDescriptor
 
 const file_common_v1_property_value_proto_rawDesc = "" +
 	"\n" +
-	"\x1ecommon/v1/property_value.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc7\x02\n" +
+	"\x1ecommon/v1/property_value.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\x02\n" +
 	"\rPropertyValue\x12-\n" +
 	"\fstring_value\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\bH\x00R\vstringValue\x12\x1d\n" +
 	"\tint_value\x18\x02 \x01(\x03H\x00R\bintValue\x12,\n" +
@@ -413,9 +413,9 @@ const file_common_v1_property_value_proto_rawDesc = "" +
 	"bool_value\x18\x04 \x01(\bH\x00R\tboolValue\x12E\n" +
 	"\x0ftimestamp_value\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\x0etimestampValue\x12B\n" +
 	"\x0eduration_value\x18\x06 \x01(\v2\x19.google.protobuf.DurationH\x00R\rdurationValueB\x0e\n" +
-	"\x05value\x12\x05\xbaH\x02\b\x01B\x99\x01\n" +
-	"\rcom.common.v1B\x12PropertyValueProtoP\x01Z/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
-	"Common::V1b\beditionsp\xe8\a"
+	"\x05value\x12\x05\xbaH\x02\b\x01X\x02B\xa1\x01\n" +
+	"\rcom.common.v1B\x12PropertyValueProtoZ/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
+	"Common::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_v1_property_value_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_common_v1_property_value_proto_goTypes = []any{

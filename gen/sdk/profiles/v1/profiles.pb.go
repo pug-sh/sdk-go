@@ -707,7 +707,7 @@ var File_sdk_profiles_v1_profiles_proto protoreflect.FileDescriptor
 
 const file_sdk_profiles_v1_profiles_proto_rawDesc = "" +
 	"\n" +
-	"\x1esdk/profiles/v1/profiles.proto\x12\x0fsdk.profiles.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xf8\x05\n" +
+	"\x1esdk/profiles/v1/profiles.proto\x12\x0fsdk.profiles.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xfa\x05\n" +
 	"\x0fIdentifyRequest\x12\x98\x03\n" +
 	"\vexternal_id\x18\x01 \x01(\tB\xf6\x02\xbaH\xf2\x02\xba\x01\x81\x01\n" +
 	"\x1bexternal_id.reserved_prefix\x12Aexternal_id must not start with the reserved 'cookieless-' prefix\x1a\x1f!this.startsWith('cookieless-')\xba\x01\x83\x01\n" +
@@ -718,20 +718,20 @@ const file_sdk_profiles_v1_profiles_proto_rawDesc = "" +
 	"\fanonymous_id\x18\x03 \x01(\tBt\xbaHq\xba\x01^\n" +
 	"\x13anonymous_id.no_nul\x12-anonymous_id must not contain a NUL character\x1a\x18!this.contains('\\u0000')r\x0e\x18\xff\x012\t^$|^anon-R\vanonymousId\x12\x7f\n" +
 	"\tdevice_id\x18\x04 \x01(\tBb\xbaH_\xba\x01X\n" +
-	"\x10device_id.no_nul\x12*device_id must not contain a NUL character\x1a\x18!this.contains('\\u0000')r\x02\x18$R\bdeviceId\"\x12\n" +
-	"\x10IdentifyResponse\"h\n" +
+	"\x10device_id.no_nul\x12*device_id must not contain a NUL character\x1a\x18!this.contains('\\u0000')r\x02\x18$R\bdeviceIdX\x02\"\x14\n" +
+	"\x10IdentifyResponseX\x02\"j\n" +
 	"\x14BatchIdentifyRequest\x12P\n" +
 	"\n" +
 	"identifies\x18\x01 \x03(\v2 .sdk.profiles.v1.IdentifyRequestB\x0e\xbaH\v\x92\x01\b\x10\xe8\a\"\x03\xd8\x01\x03R\n" +
-	"identifies\"\x84\x01\n" +
+	"identifiesX\x02\"\x86\x01\n" +
 	"\x15BatchIdentifyResponse\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\rR\baccepted\x12O\n" +
-	"\x12invalid_identifies\x18\x02 \x03(\v2 .sdk.profiles.v1.InvalidIdentifyR\x11invalidIdentifies\"G\n" +
+	"\x12invalid_identifies\x18\x02 \x03(\v2 .sdk.profiles.v1.InvalidIdentifyR\x11invalidIdentifiesX\x02\"I\n" +
 	"\x0fInvalidIdentify\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x1e\n" +
 	"\n" +
 	"violations\x18\x02 \x03(\tR\n" +
-	"violations\"\xcf\x04\n" +
+	"violationsX\x02\"\xd1\x04\n" +
 	"\x16ProfileIdentifyMessage\x12\x98\x03\n" +
 	"\vexternal_id\x18\x01 \x01(\tB\xf6\x02\xbaH\xf2\x02\xba\x01\x81\x01\n" +
 	"\x1bexternal_id.reserved_prefix\x12Aexternal_id must not start with the reserved 'cookieless-' prefix\x1a\x1f!this.startsWith('cookieless-')\xba\x01\x83\x01\n" +
@@ -743,11 +743,11 @@ const file_sdk_profiles_v1_profiles_proto_rawDesc = "" +
 	"project_id\x18\x03 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x10\x01R\tprojectId\x12!\n" +
 	"\fanonymous_id\x18\x04 \x01(\tR\vanonymousId\x12\x1b\n" +
-	"\tdevice_id\x18\x05 \x01(\tR\bdeviceId2\xc5\x01\n" +
+	"\tdevice_id\x18\x05 \x01(\tR\bdeviceIdX\x022\xc5\x01\n" +
 	"\x12ProfilesSDKService\x12O\n" +
 	"\bIdentify\x12 .sdk.profiles.v1.IdentifyRequest\x1a!.sdk.profiles.v1.IdentifyResponse\x12^\n" +
-	"\rBatchIdentify\x12%.sdk.profiles.v1.BatchIdentifyRequest\x1a&.sdk.profiles.v1.BatchIdentifyResponseB\xbe\x01\n" +
-	"\x13com.sdk.profiles.v1B\rProfilesProtoP\x01Z:github.com/pug-sh/sdk-go/gen/sdk/profiles/v1;sdkprofilesv1\xa2\x02\x03SPX\xaa\x02\x0fSdk.Profiles.V1\xca\x02\x0fSdk\\Profiles\\V1\xe2\x02\x1bSdk\\Profiles\\V1\\GPBMetadata\xea\x02\x11Sdk::Profiles::V1b\beditionsp\xe8\a"
+	"\rBatchIdentify\x12%.sdk.profiles.v1.BatchIdentifyRequest\x1a&.sdk.profiles.v1.BatchIdentifyResponseB\xc6\x01\n" +
+	"\x13com.sdk.profiles.v1B\rProfilesProtoZ:github.com/pug-sh/sdk-go/gen/sdk/profiles/v1;sdkprofilesv1\xa2\x02\x03SPX\xaa\x02\x0fSdk.Profiles.V1\xca\x02\x0fSdk\\Profiles\\V1\xe2\x02\x1bSdk\\Profiles\\V1\\GPBMetadata\xea\x02\x11Sdk::Profiles::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_sdk_profiles_v1_profiles_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_sdk_profiles_v1_profiles_proto_goTypes = []any{

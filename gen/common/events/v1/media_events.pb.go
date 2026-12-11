@@ -1038,8 +1038,8 @@ const file_common_events_v1_media_events_proto_rawDesc = "" +
 	"\vto_position\x18\x03 \x01(\v2\x19.google.protobuf.DurationB\b\xbaH\x05\xaa\x01\x022\x00R\n" +
 	"toPosition:\x10\x82\xb5\x18\faudio_seeked\"R\n" +
 	"\x18AudioCompletedProperties\x12!\n" +
-	"\baudio_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\aaudioId:\x13\x82\xb5\x18\x0faudio_completedB\xc8\x01\n" +
-	"\x14com.common.events.v1B\x10MediaEventsProtoP\x01Z<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1b\beditionsp\xe8\a"
+	"\baudio_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\aaudioId:\x13\x82\xb5\x18\x0faudio_completedB\xd0\x01\n" +
+	"\x14com.common.events.v1B\x10MediaEventsProtoZ<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_events_v1_media_events_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_common_events_v1_media_events_proto_goTypes = []any{

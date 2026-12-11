@@ -22,16 +22,13 @@ commit, with the same allowlist as sdk-node. See the `Makefile`:
 
 | Command             | What it does                                                                                                                           |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `make sync-protos`  | `buf export buf.build/pugsh/pug:$(PROTO_COMMIT)` (read-only) into the `proto/` mirror, allowlisted to the SDK packages (incl. the server-only `shared/**` and `public/protocol/v1`). While `PROTO_COMMIT` predates `public/protocol/v1`, the export leaves it out and the package comes from `PROTOCOL_COMMIT`, the first commit that has it. Needs BSR network. |
+| `make sync-protos`  | `buf export buf.build/pugsh/pug:$(PROTO_COMMIT)` (read-only) into the `proto/` mirror, allowlisted to the SDK packages (incl. the server-only `shared/**` and `public/protocol/v1`). Needs BSR network. |
 | `make protos`       | `buf generate` into `gen/`, then `internal/cmd/protocolgen` rewrites `protocol.json` and `minors.go` from the vendored version table. Offline. |
 | `make proto-latest` | Print the newest commit on the module's `main` branch (to bump `PROTO_COMMIT`).                                                        |
 
 `PROTO_COMMIT` moves in lockstep across the SDKs: when pug's protos change, Leo
 (`leo-the-pug[bot]`) opens a "Sync protos to <commit>" PR in each SDK repo, skipping one whose own
 branch carries a sync (`skip_protos` in Leo's `leo.yaml`). The pins differ until those PRs merge.
-`PROTOCOL_COMMIT` stays where it is: once a sync moves `PROTO_COMMIT` to a commit that carries
-`public/protocol/v1`, the package comes with the rest of the export and `PROTOCOL_COMMIT` goes
-unused, so a sync never drops, duplicates or lags it.
 
 To take a newer schema: run `make proto-latest`, set `PROTO_COMMIT` in the `Makefile`, then
 `make sync-protos && make protos`, run the tests, and review + commit the `proto/`, `gen/`,
@@ -56,12 +53,12 @@ from the vendored protos. To call a new package, add it to `protocol.json`'s `re
 `make protos`. Filtering the extension out of an Edition 2024 file takes buf 1.75.0 or newer,
 the version CI pins.
 
-The generated types use protobuf-go's Opaque API (`default_api_level=API_OPAQUE`). The flag
-covers the Edition 2023 schemas in `proto/`. Edition 2024 schemas default to the Opaque API and
-protoc-gen-go ignores the flag for them, so moving `PROTO_COMMIT` to one keeps the same API. Code
-here builds messages with builders, except in `internal/ingest`'s property value helpers, which
-run for every property of every event: there setters save the allocation a builder spends on
-each oneof scalar.
+The generated types use protobuf-go's Opaque API, the default for the Edition 2024 schemas in
+`proto/`. `buf.gen.yaml` also passes `default_api_level=API_OPAQUE`, which protoc-gen-go ignores
+for them and which would keep a schema from an earlier edition on the same API. Code here builds
+messages with builders, except in `internal/ingest`'s property value helpers, which run for
+every property of every event: there setters save the allocation a builder spends on each oneof
+scalar.
 
 The same applies to any program that links two copies of the pug protos (this module's `gen/`
 alongside the monorepo's `internal/gen`, say): protobuf-go refuses the duplicate registration

@@ -837,8 +837,8 @@ const file_common_events_v1_discovery_events_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x12\x82\xb5\x18\x0efilter_applied\"a\n" +
 	"\x15SortChangedProperties\x12\x18\n" +
 	"\x03key\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x03key\x12\x1c\n" +
-	"\tdirection\x18\x02 \x01(\tR\tdirection:\x10\x82\xb5\x18\fsort_changedB\xcc\x01\n" +
-	"\x14com.common.events.v1B\x14DiscoveryEventsProtoP\x01Z<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1b\beditionsp\xe8\a"
+	"\tdirection\x18\x02 \x01(\tR\tdirection:\x10\x82\xb5\x18\fsort_changedB\xd4\x01\n" +
+	"\x14com.common.events.v1B\x14DiscoveryEventsProtoZ<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_events_v1_discovery_events_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_common_events_v1_discovery_events_proto_goTypes = []any{
