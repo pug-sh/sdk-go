@@ -194,6 +194,72 @@ func TestGatePrefetchesOnce(t *testing.T) {
 	})
 }
 
+// A failed first call isn't repeated by later Tracks: the queues ask on their own once the
+// backoff ends.
+func TestGatePrefetchIsNotRepeatedAfterAFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeCheck{respond: respondErr(errUnavailable)}
+		g, _ := newTestGate(f)
+		g.Prefetch()
+		synctest.Wait()
+		time.Sleep(maxBackoff)
+		g.Prefetch()
+		synctest.Wait()
+		if n := f.calls(); n != 1 {
+			t.Errorf("%d calls; a Prefetch after the first one's backoff made another", n)
+		}
+	})
+}
+
+// The first Prefetch makes no call where a send wouldn't: after Close, during the backoff of a
+// read's failed call, or once a read has an answer.
+func TestGatePrefetchCallsOnlyWhenNeeded(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		respond response
+		before  func(context.Context, *Gate)
+	}{
+		{"after Close", servesAll(), func(ctx context.Context, g *Gate) { g.Close(ctx) }},
+		{"during a read's failure backoff", respondErr(errUnavailable), func(ctx context.Context, g *Gate) { _ = g.Allow(ctx, testEvents) }},
+		{"once a read has an answer", servesAll(), func(ctx context.Context, g *Gate) { _ = g.Allow(ctx, testEvents) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := &fakeCheck{respond: tc.respond}
+				g, _ := newTestGate(f)
+				tc.before(t.Context(), g)
+				want := f.calls()
+				g.Prefetch()
+				synctest.Wait()
+				if n := f.calls(); n != want {
+					t.Errorf("%d calls after Prefetch, want %d", n, want)
+				}
+			})
+		})
+	}
+}
+
+// Once it has run, Prefetch takes no lock, so a Track holds only its own queue's.
+func TestGatePrefetchTakesNoLockOnceItHasRun(t *testing.T) {
+	// Real time, not a synctest bubble: a goroutine waiting for a mutex isn't durably blocked,
+	// so the bubble's clock would never reach the deadline.
+	g, _ := newTestGate(&fakeCheck{respond: servesAll()})
+	g.Prefetch()
+	g.mu.Lock()
+	done := make(chan struct{})
+	go func() {
+		g.Prefetch()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Error("a second Prefetch waited for the gate's lock")
+	}
+	g.mu.Unlock()
+	<-done
+}
+
 func TestGateFailureBackoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeCheck{respond: respondErr(errUnavailable)}

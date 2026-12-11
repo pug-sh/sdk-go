@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -133,6 +134,10 @@ type Gate struct {
 	log     Logger
 	jitter  func(time.Duration) time.Duration
 
+	// prefetched is set by the first Prefetch. Later ones read it before taking mu, so a Track
+	// holds only its own queue's lock.
+	prefetched atomic.Bool
+
 	mu           sync.Mutex
 	ans          *answer       // the latest answer, nil until the first
 	answerAt     time.Time     // when it came
@@ -143,7 +148,6 @@ type Gate struct {
 	retryAt      time.Time     // when the failure backoff ends; zero after an answer
 	backoff      time.Duration // the next failure's backoff, before jitter
 	flight       *flight       // the call in progress
-	prefetched   bool
 	closed       bool
 }
 
@@ -205,13 +209,16 @@ func jitter(d time.Duration) time.Duration {
 }
 
 // Prefetch makes the first call in the background, once, so the first send finds an answer.
+// Once it has run, it takes no lock.
 func (g *Gate) Prefetch() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.prefetched || g.closed {
+	if g.prefetched.Load() {
 		return
 	}
-	g.prefetched = true
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.closed || g.prefetched.Swap(true) {
+		return
+	}
 	if g.ans == nil && !time.Now().Before(g.retryAt) {
 		g.startLocked()
 	}
