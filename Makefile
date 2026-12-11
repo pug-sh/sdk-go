@@ -26,6 +26,7 @@ sync-protos:
 	  --path sdk \
 	  --path common/events/v1 \
 	  --path common/v1/property_value.proto \
+	  --path public/protocol/v1 \
 	  --path shared/activity/v1 \
 	  --path shared/insights/v1 \
 	  --path shared/profiles/v1

@@ -1,5 +1,6 @@
 # Generates Go protobuf + Connect code for the SDK wire protos, the well-known-event
-# *Properties schemas, and the server-only shared/** services this SDK reads from.
+# *Properties schemas, the server-only shared/** services this SDK reads from, and the
+# CheckCompatibility service it asks before sending or reading.
 # Output is committed to gen/ and imported by the SDK and its users.
 #
 # The generators run through `go tool`, so their versions are the ones pinned in go.mod and
@@ -42,3 +43,17 @@ inputs:
   - directory: proto
     exclude_paths:
       - proto/buf
+      - proto/public
+  # The protocol package is generated without its version table: table.proto, and the
+  # FileOptions extension it sets (public.protocol.v1.packages, field 52001), stay out of gen/.
+  # Generated, the extension would register in every user's binary, and protobuf-go panics at
+  # init when two packages register one number on the same message. The SDK's minors are
+  # generated from the table instead, by internal/cmd/protocolgen. Filtering a type out of an
+  # Edition 2024 file takes buf 1.75.0 or later.
+  - directory: proto
+    paths:
+      - proto/public/protocol/v1
+    exclude_paths:
+      - proto/public/protocol/v1/table.proto
+    exclude_types:
+      - public.protocol.v1.packages
