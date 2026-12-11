@@ -10,8 +10,8 @@ Internal guide for working on `sdk-go`. End-user docs live in the [README](../RE
 - **[golangci-lint](https://golangci-lint.run)** v2: lint and import formatting (see
   `.golangci.yml`). It must be built with a Go at least as new as the one whose standard
   library it loads.
-- **[buf](https://buf.build/docs/installation)**: re-vendor and regenerate the protobuf code.
-  Only needed when updating protos.
+- **[buf](https://buf.build/docs/installation)** 1.75.0 or newer: re-vendor and regenerate the
+  protobuf code. Only needed when updating protos.
 
 ## Protobuf types (vendored)
 
@@ -22,8 +22,8 @@ commit, with the same allowlist as sdk-node. See the `Makefile`:
 
 | Command             | What it does                                                                                                                           |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `make sync-protos`  | `buf export buf.build/pugsh/pug:$(PROTO_COMMIT)` (read-only) into the `proto/` mirror, allowlisted to the SDK packages (incl. the server-only `shared/**`). Needs BSR network. |
-| `make protos`       | `buf generate` into `gen/`. Offline.                                                                                                      |
+| `make sync-protos`  | `buf export buf.build/pugsh/pug:$(PROTO_COMMIT)` (read-only) into the `proto/` mirror, allowlisted to the SDK packages (incl. the server-only `shared/**` and `public/protocol/v1`). Needs BSR network. |
+| `make protos`       | `buf generate` into `gen/`, then `internal/cmd/protocolgen` rewrites `protocol.json` and `minors.go` from the vendored version table. Offline. |
 | `make proto-latest` | Print the newest commit on the module's `main` branch (to bump `PROTO_COMMIT`).                                                        |
 
 `PROTO_COMMIT` moves in lockstep across the SDKs: when pug's protos change, Leo
@@ -31,9 +31,9 @@ commit, with the same allowlist as sdk-node. See the `Makefile`:
 branch carries a sync (`skip_protos` in Leo's `leo.yaml`). The pins differ until those PRs merge.
 
 To take a newer schema: run `make proto-latest`, set `PROTO_COMMIT` in the `Makefile`, then
-`make sync-protos && make protos`, run the tests, and review + commit the `proto/` and `gen/`
-diff. Builds and CI never touch the BSR: they compile the committed snapshot, and CI fails if a
-fresh `make protos` differs from it.
+`make sync-protos && make protos`, run the tests, and review + commit the `proto/`, `gen/`,
+`protocol.json` and `minors.go` diff. Builds and CI never touch the BSR: they compile the
+committed snapshot, and CI fails if a fresh `make protos` differs from it.
 
 `buf.gen.yaml` keeps the upstream Go package names (`eventsv1`, `commoneventsv1`,
 `sdkprofilesv1`, ...) under the `github.com/pug-sh/sdk-go/gen` prefix. It does **not** generate
@@ -41,12 +41,24 @@ fresh `make protos` differs from it.
 the same file panics at init, so imports of it point at
 `buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate` instead.
 
-The generated types use protobuf-go's Opaque API (`default_api_level=API_OPAQUE`). The flag
-covers the Edition 2023 schemas in `proto/`. Edition 2024 schemas default to the Opaque API and
-protoc-gen-go ignores the flag for them, so moving `PROTO_COMMIT` to one keeps the same API. Code
-here builds messages with builders, except in `internal/ingest`'s property value helpers, which
-run for every property of every event: there setters save the allocation a builder spends on
-each oneof scalar.
+`public/protocol/v1` holds `CheckCompatibility` and pug's version table. `make protos` generates
+the service and its messages (`protocolv1`, `protocolv1connect`) but not the table: `table.proto`
+and the `FileOptions` extension it sets (`public.protocol.v1.packages`, field 52001, in the range
+set aside for in-house use) stay out of `gen/`. Generated, the extension would register in every
+program that imports this module, and protobuf-go panics at init when two registered extensions
+share a number on one message. `internal/cmd/protocolgen` reads the table from `buf build`'s
+descriptor set instead, and rewrites `protocol.json` and `minors.go` with the minor of each
+package the client calls, which the client sends as `required_minors`; CI fails when they drift
+from the vendored protos. To call a new package, add it to `protocol.json`'s `requires` and run
+`make protos`. Filtering the extension out of an Edition 2024 file takes buf 1.75.0 or newer,
+the version CI pins.
+
+The generated types use protobuf-go's Opaque API, the default for the Edition 2024 schemas in
+`proto/`. `buf.gen.yaml` also passes `default_api_level=API_OPAQUE`, which protoc-gen-go ignores
+for them and which would keep a schema from an earlier edition on the same API. Code here builds
+messages with builders, except in `internal/ingest`'s property value helpers, which run for
+every property of every event: there setters save the allocation a builder spends on each oneof
+scalar.
 
 The same applies to any program that links two copies of the pug protos (this module's `gen/`
 alongside the monorepo's `internal/gen`, say): protobuf-go refuses the duplicate registration
@@ -85,8 +97,8 @@ with protovalidate; unknown kinds map their properties by Go type.
 | `make check`   | `lint`, `test`, `build`                                             |
 | `make ci`      | `protos`, `check-codegen`, then `check` (what CI runs)              |
 
-`Version` in `version.go` is sent with every event as `$sdkVersion`. Bump it together with the
-release tag (`vX.Y.Z`).
+`Version` in `version.go` is sent with every event as `$sdkVersion`, and to `CheckCompatibility`,
+whose hold messages name it. Bump it together with the release tag (`vX.Y.Z`).
 
 ## Source layout
 
@@ -95,14 +107,18 @@ The root package is the public API only. Everything between `Track` and the wire
 
 | File                          | Responsibility                                                            |
 | ----------------------------- | ------------------------------------------------------------------------- |
-| `client.go`                   | `Client`, `Options`, `New`, `Kind`: ingestion (`Track`/`TrackWellKnown`/`Identify`) and lifecycle; Connect clients with the `x-api-key` interceptor; the `BatchCreate` sink and the identify sink, which falls back to one `Identify` per item when `BatchIdentify` answers `Unimplemented`. Both report the items the server refused as an `ingest.RefusedError`. |
+| `client.go`                   | `Client`, `Options`, `New`, `Kind`: ingestion (`Track`/`TrackWellKnown`/`Identify`) and lifecycle; the compatibility gate; Connect clients with the `x-api-key` interceptor, except `CheckCompatibility`'s, which sends no key; the `BatchCreate` sink and the identify sink, which falls back to one `Identify` per item when `BatchIdentify` answers `Unimplemented`. Both report the items the server refused as an `ingest.RefusedError`. |
 | `fields.go`                   | `Field` and its constructors (`String`, `Int`, ...); the named traits (`Name`, `FirstName`, ...). |
 | `options.go`                  | `TrackOption`/`IdentifyOption`, `Properties`, `Traits`, the `With...` options, `Location`. |
-| `reads.go`                    | `Profiles`/`Activity`/`Insights` read facades.                            |
-| `errors.go`                   | `Error`, its per-code sentinels, and its normalization from Connect errors; the `OnError` sentinels. |
+| `reads.go`                    | `Profiles`/`Activity`/`Insights` read facades; each read asks the gate about its package first. |
+| `errors.go`                   | `Error`, its per-code sentinels, and its normalization from Connect errors and holds; the `OnError` sentinels and `ErrIncompatible`. |
+| `protocol.go`                 | The protocol packages the client calls, and the SDK's name in `CheckCompatibility`. |
+| `protocol.json`, `minors.go`  | `protocol.json`'s `requires` names the packages the client calls; `internal/cmd/protocolgen` fills in their minors there and in `minors.go`. |
 | `doc.go`, `version.go`        | Package docs; SDK version.                                                |
 | `internal/ingest/event.go`    | `Builder`: builds `Event` protos and validates them with `IncomingEvent`'s rules, as the server does on arrival; maps Go values and typed schemas to `PropertyValue`; location. |
-| `internal/ingest/batch.go`    | `Batcher[T]`, one per queue (events, identifies): one sender goroutine, flush triggers, retry, dead-letter. |
+| `internal/ingest/batch.go`    | `Batcher[T]`, one per queue (events, identifies): one sender goroutine, flush triggers, retry, dead-letter, and the wait while the gate holds its package. |
+| `internal/ingest/gate.go`     | `Gate`: asks `CheckCompatibility`, one call at a time (a hold again about 5 minutes after its answer, a running answer after an hour, a failure on a backoff from 5 s to 5 minutes), decides whether a package's sends and reads run, and words each hold. `QueueGate` is one batcher's view of it. |
+| `internal/cmd/protocolgen/`   | Reads the vendored version table and writes `protocol.json` and `minors.go`. |
 | `internal/ingest/wellknown.go`| Well-known event catalog from the proto options.                          |
 | `internal/ingest/countries.go`| ISO 3166-1 alpha-2 set, mirroring the server's `internal/geo`.            |
 | `internal/ingest/log.go`      | `Logger`, the `slog` wrapper that adds the `pug: ` prefix.                |
@@ -159,6 +175,10 @@ The contract matches sdk-node; these are the places the Go port deliberately dif
   events only.
 - **Bad session IDs.** A `WithSessionID` that isn't a hyphenated UUID is ignored with a warning,
   and the event keeps the client's session instead of being dropped.
+- **First compatibility call.** sdk-node makes its first `CheckCompatibility` call at its first
+  send or read. Here it starts in the background at the first `Track`, `TrackWellKnown` or
+  `Identify` that accepts its input, so the first batch usually finds the answer already there.
+  `New` makes no call, and a read before any of those asks and waits.
 
 **Porting:** sdk-ruby, sdk-rust and sdk-python copy this design. None of them yet sends durations
 as `duration_value`, validates events with `IncomingEvent`'s rules, or passes refused events to
@@ -172,13 +192,14 @@ idioms; those SDKs would get the same safety their own way (keyword arguments, s
 
 - Tests run through real protovalidate (the validator is not mocked), so they exercise the
   actual validation contract.
-- Batcher tests run in `testing/synctest` bubbles, so timer-driven behaviour (`MaxWait`, retry
-  backoff, send timeouts) is deterministic and instant. `TestBatchAccountsForEveryEvent` instead
-  uses real concurrency and checks every event is delivered or dead-lettered exactly once; run
-  it under `-race`.
+- Batcher and gate tests run in `testing/synctest` bubbles, so timer-driven behaviour (`MaxWait`,
+  retry backoff, send timeouts, the gate's re-check, refresh and failure backoff) is
+  deterministic and instant. `TestBatchAccountsForEveryEvent` instead uses real concurrency and
+  checks every event is delivered or dead-lettered exactly once; run it under `-race`.
 - Client tests use fake Connect clients; `e2e_test.go` runs the SDK against an in-process Connect
-  server (`httptest`), covering the wire format, the API key header, streaming `List`, error
-  mapping and timeouts.
+  server (`httptest`), covering the wire format, the API key header and its absence on
+  `CheckCompatibility`, a server without the check, streaming `List`, error mapping
+  and timeouts.
 - The never-fails contract is asserted through a capturing `slog.Handler` standing in for
   sdk-node's console spies.
 

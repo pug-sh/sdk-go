@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -11,11 +12,17 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
+	protocolv1 "github.com/pug-sh/sdk-go/gen/public/protocol/v1"
+	"github.com/pug-sh/sdk-go/gen/public/protocol/v1/protocolv1connect"
 	eventsv1 "github.com/pug-sh/sdk-go/gen/sdk/events/v1"
 	"github.com/pug-sh/sdk-go/gen/sdk/events/v1/eventsv1connect"
 	sdkprofilesv1 "github.com/pug-sh/sdk-go/gen/sdk/profiles/v1"
 	"github.com/pug-sh/sdk-go/gen/sdk/profiles/v1/sdkprofilesv1connect"
+	"github.com/pug-sh/sdk-go/gen/shared/activity/v1/activityv1connect"
+	"github.com/pug-sh/sdk-go/gen/shared/insights/v1/insightsv1connect"
+	"github.com/pug-sh/sdk-go/gen/shared/profiles/v1/profilesv1connect"
 	"github.com/pug-sh/sdk-go/internal/ingest"
 )
 
@@ -240,6 +247,65 @@ func (f *fakeProfilesSDK) calls() []*sdkprofilesv1.IdentifyRequest {
 	return f.reqs
 }
 
+// serving answers CheckCompatibility as a server that serves each package in minors at the
+// minor given.
+func serving(minors map[string]int32) *protocolv1.CheckCompatibilityResponse {
+	var pkgs []*protocolv1.Package
+	for _, name := range slices.Sorted(maps.Keys(minors)) {
+		pkgs = append(pkgs, protocolv1.Package_builder{
+			Name:   proto.String(name),
+			Minor:  proto.Int32(minors[name]),
+			Status: protocolv1.PackageStatus_PACKAGE_STATUS_SERVED.Enum(),
+		}.Build())
+	}
+	return protocolv1.CheckCompatibilityResponse_builder{Packages: pkgs, ServerVersion: proto.String("0.0.0-test")}.Build()
+}
+
+// servingBelow serves every package the client calls at the minor it needs, except pkg, one
+// minor short.
+func servingBelow(pkg string) *protocolv1.CheckCompatibilityResponse {
+	minors := maps.Clone(requiredMinors)
+	minors[pkg]--
+	return serving(minors)
+}
+
+type checkResponse = func(context.Context) (*protocolv1.CheckCompatibilityResponse, error)
+
+func answering(res *protocolv1.CheckCompatibilityResponse) checkResponse {
+	return func(context.Context) (*protocolv1.CheckCompatibilityResponse, error) { return res, nil }
+}
+
+// fakeProtocol answers CheckCompatibility with respond, or by default as a server that serves
+// every package the client calls at the minor it needs.
+type fakeProtocol struct {
+	protocolv1connect.ProtocolServiceClient
+
+	mu      sync.Mutex
+	reqs    []*protocolv1.CheckCompatibilityRequest
+	respond checkResponse
+}
+
+func (f *fakeProtocol) CheckCompatibility(ctx context.Context, req *connect.Request[protocolv1.CheckCompatibilityRequest]) (*connect.Response[protocolv1.CheckCompatibilityResponse], error) {
+	f.mu.Lock()
+	f.reqs = append(f.reqs, req.Msg)
+	respond := f.respond
+	f.mu.Unlock()
+	if respond == nil {
+		respond = answering(serving(requiredMinors))
+	}
+	res, err := respond(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (f *fakeProtocol) calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.reqs)
+}
+
 func newTestClient(t *testing.T, rpc rpcClients, opts Options) (*Client, *logs) {
 	t.Helper()
 	l := &logs{}
@@ -250,7 +316,50 @@ func newTestClient(t *testing.T, rpc rpcClients, opts Options) (*Client, *logs) 
 	if rpc.profilesSDK == nil {
 		rpc.profilesSDK = &fakeProfilesSDK{}
 	}
+	if rpc.protocol == nil {
+		rpc.protocol = &fakeProtocol{}
+	}
 	c := newClient(rpc, opts, testSession)
 	t.Cleanup(func() { _ = c.Close(context.Background()) })
 	return c, l
+}
+
+// readCall is one read method, with the procedure it calls.
+type readCall struct {
+	procedure string
+	call      func(context.Context, *Client) error
+}
+
+// everyRead lists every read method.
+var everyRead = []readCall{
+	{profilesv1connect.ProfilesServiceGetProcedure, func(ctx context.Context, c *Client) error { _, err := c.Profiles.Get(ctx, "p1"); return err }},
+	{profilesv1connect.ProfilesServiceGetByExternalIdProcedure, func(ctx context.Context, c *Client) error {
+		_, err := c.Profiles.GetByExternalID(ctx, "u1")
+		return err
+	}},
+	{profilesv1connect.ProfilesServiceDeleteProcedure, func(ctx context.Context, c *Client) error { _, err := c.Profiles.Delete(ctx, "p1"); return err }},
+	{profilesv1connect.ProfilesServiceListProcedure, func(ctx context.Context, c *Client) error {
+		for _, err := range c.Profiles.List(ctx, nil) {
+			return err
+		}
+		return nil
+	}},
+	{activityv1connect.ActivityServiceGetActivityFeedProcedure, func(ctx context.Context, c *Client) error { _, err := c.Activity.Feed(ctx, nil); return err }},
+	{activityv1connect.ActivityServiceGetEventExplorerProcedure, func(ctx context.Context, c *Client) error { _, err := c.Activity.EventExplorer(ctx, nil); return err }},
+	{activityv1connect.ActivityServiceGetActivityHeatmapProcedure, func(ctx context.Context, c *Client) error { _, err := c.Activity.Heatmap(ctx, nil); return err }},
+	{activityv1connect.ActivityServiceGetProfileSessionsProcedure, func(ctx context.Context, c *Client) error { _, err := c.Activity.ProfileSessions(ctx, nil); return err }},
+	{activityv1connect.ActivityServiceGetProfileStatsProcedure, func(ctx context.Context, c *Client) error { _, err := c.Activity.ProfileStats(ctx, nil); return err }},
+	{activityv1connect.ActivityServiceGetFilterSchemaProcedure, func(ctx context.Context, c *Client) error { _, err := c.Activity.FilterSchema(ctx, nil); return err }},
+	{activityv1connect.ActivityServiceGetPropertyValuesProcedure, func(ctx context.Context, c *Client) error { _, err := c.Activity.PropertyValues(ctx, nil); return err }},
+	{insightsv1connect.InsightsServiceQueryProcedure, func(ctx context.Context, c *Client) error { _, err := c.Insights.Query(ctx, nil); return err }},
+	{insightsv1connect.InsightsServiceSegmentUsersProcedure, func(ctx context.Context, c *Client) error { _, err := c.Insights.SegmentUsers(ctx, nil); return err }},
+	{insightsv1connect.InsightsServiceGetFilterSchemaProcedure, func(ctx context.Context, c *Client) error { _, err := c.Insights.FilterSchema(ctx, nil); return err }},
+	{insightsv1connect.InsightsServiceGetPropertyValuesProcedure, func(ctx context.Context, c *Client) error { _, err := c.Insights.PropertyValues(ctx, nil); return err }},
+}
+
+// packageOf is a procedure's protocol package, such as shared.profiles.v1 for
+// /shared.profiles.v1.ProfilesService/Get.
+func packageOf(procedure string) string {
+	service, _, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
+	return service[:strings.LastIndex(service, ".")]
 }

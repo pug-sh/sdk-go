@@ -905,9 +905,9 @@ var File_sdk_events_v1_events_proto protoreflect.FileDescriptor
 
 const file_sdk_events_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x1asdk/events/v1/events.proto\x12\rsdk.events.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ecommon/v1/property_value.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"R\n" +
+	"\x1asdk/events/v1/events.proto\x12\rsdk.events.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ecommon/v1/property_value.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"T\n" +
 	"\x12BatchCreateRequest\x12<\n" +
-	"\x06events\x18\x01 \x03(\v2\x14.sdk.events.v1.EventB\x0e\xbaH\v\x92\x01\b\x10\xe8\a\"\x03\xd8\x01\x03R\x06events\"\xb8\x02\n" +
+	"\x06events\x18\x01 \x03(\v2\x14.sdk.events.v1.EventB\x0e\xbaH\v\x92\x01\b\x10\xe8\a\"\x03\xd8\x01\x03R\x06eventsX\x02\"\xba\x02\n" +
 	"\x13BatchCreateResponse\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\rR\baccepted\x12\x18\n" +
 	"\adropped\x18\x02 \x01(\rR\adropped\x12c\n" +
@@ -915,12 +915,12 @@ const file_sdk_events_v1_events_proto_rawDesc = "" +
 	"\x0einvalid_events\x18\x04 \x03(\v2\x1b.sdk.events.v1.InvalidEventR\rinvalidEvents\x1aB\n" +
 	"\x14DroppedByReasonEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\rR\x05value:\x028\x01\"D\n" +
+	"\x05value\x18\x02 \x01(\rR\x05value:\x028\x01X\x02\"F\n" +
 	"\fInvalidEvent\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x1e\n" +
 	"\n" +
 	"violations\x18\x02 \x03(\tR\n" +
-	"violations\"\xd7\t\n" +
+	"violationsX\x02\"\xd9\t\n" +
 	"\rIncomingEvent\x12\xc5\t\n" +
 	"\x05event\x18\x01 \x01(\v2\x14.sdk.events.v1.EventB\x98\t\xbaH\x94\t\xba\x01\xb3\x01\n" +
 	"/incoming_event.cookieless_identity_server_owned\x129cookieless events must not send distinct_id or session_id\x1aE!this.cookieless || (this.distinct_id == '' && this.session_id == '')\xba\x01\x9c\x01\n" +
@@ -928,13 +928,13 @@ const file_sdk_events_v1_events_proto_rawDesc = "" +
 	"2incoming_event.distinct_id_reserved_crawler_prefix\x12>distinct_id must not start with the reserved 'crawler-' prefix\x1a(!this.distinct_id.startsWith('crawler-')\xba\x01\x98\x01\n" +
 	"-incoming_event.client_only_on_crawler_request\x122client is accepted only on a crawler_request event\x1a3!has(this.client) || this.kind == 'crawler_request'\xba\x01\x89\x02\n" +
 	"$incoming_event.crawler_request_shape\x12>a crawler_request event needs client and an http or https $url\x1a\xa0\x01this.kind != 'crawler_request' || (has(this.client) && '$url' in this.auto_properties && this.auto_properties['$url'].string_value.matches('^https?://[^/?#]+'))\xba\x01\xeb\x01\n" +
-	"4incoming_event.crawler_request_identity_server_owned\x12Jcrawler_request events must not send distinct_id, session_id or cookieless\x1agthis.kind != 'crawler_request' || (this.distinct_id == '' && this.session_id == '' && !this.cookieless)\xc8\x01\x01R\x05event\"\x8e\x01\n" +
+	"4incoming_event.crawler_request_identity_server_owned\x12Jcrawler_request events must not send distinct_id, session_id or cookieless\x1agthis.kind != 'crawler_request' || (this.distinct_id == '' && this.session_id == '' && !this.cookieless)\xc8\x01\x01R\x05eventX\x02\"\x90\x01\n" +
 	"\x06Client\x12V\n" +
 	"\x02ip\x18\x01 \x01(\tBF\xbaHC\xba\x01@\n" +
 	"\tclient.ip\x12\x18ip must be an IP address\x1a\x19this == '' || this.isIp()R\x02ip\x12,\n" +
 	"\n" +
 	"user_agent\x18\x02 \x01(\tB\r\xbaH\n" +
-	"\xc8\x01\x01r\x05\x10\x01(\x80\x10R\tuserAgent\"\xd8\t\n" +
+	"\xc8\x01\x01r\x05\x10\x01(\x80\x10R\tuserAgentX\x02\"\xda\t\n" +
 	"\x05Event\x12&\n" +
 	"\bevent_id\x18\x01 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03\xb0\x01\x01R\aeventId\x12Q\n" +
 	"\x0fauto_properties\x18\x02 \x03(\v2(.sdk.events.v1.Event.AutoPropertiesEntryR\x0eautoProperties\x12W\n" +
@@ -958,16 +958,16 @@ const file_sdk_events_v1_events_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x18.common.v1.PropertyValueR\x05value:\x028\x01:\xb1\x04\xbaH\xad\x04\x1a\x83\x01\n" +
 	"#event.auto_properties_dollar_prefix\x12(auto_properties keys must start with '$'\x1a2this.auto_properties.all(key, key.startsWith('$'))\x1a\xb0\x01\n" +
 	"(event.custom_properties_no_dollar_prefix\x12Mcustom_properties keys must not start with '$' (reserved for auto-properties)\x1a5this.custom_properties.all(key, !key.startsWith('$'))\x1a\xf1\x01\n" +
-	")event.identity_required_unless_cookieless\x12\\distinct_id and session_id are required unless cookieless is true or kind is crawler_request\x1afthis.cookieless || this.kind == 'crawler_request' || (this.distinct_id != '' && this.session_id != '')\"e\n" +
+	")event.identity_required_unless_cookieless\x12\\distinct_id and session_id are required unless cookieless is true or kind is crawler_request\x1afthis.cookieless || this.kind == 'crawler_request' || (this.distinct_id != '' && this.session_id != '')X\x02\"g\n" +
 	"\n" +
 	"EventBatch\x12,\n" +
 	"\x06events\x18\x01 \x03(\v2\x14.sdk.events.v1.EventR\x06events\x12)\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tB\n" +
-	"\xbaH\a\xc8\x01\x01r\x02\x10\x01R\tprojectId2e\n" +
+	"\xbaH\a\xc8\x01\x01r\x02\x10\x01R\tprojectIdX\x022e\n" +
 	"\rEventsService\x12T\n" +
-	"\vBatchCreate\x12!.sdk.events.v1.BatchCreateRequest\x1a\".sdk.events.v1.BatchCreateResponseB\xab\x01\n" +
-	"\x11com.sdk.events.v1B\vEventsProtoP\x01Z3github.com/pug-sh/sdk-go/gen/sdk/events/v1;eventsv1\xa2\x02\x03SEX\xaa\x02\rSdk.Events.V1\xca\x02\rSdk\\Events\\V1\xe2\x02\x19Sdk\\Events\\V1\\GPBMetadata\xea\x02\x0fSdk::Events::V1b\beditionsp\xe8\a"
+	"\vBatchCreate\x12!.sdk.events.v1.BatchCreateRequest\x1a\".sdk.events.v1.BatchCreateResponseB\xb3\x01\n" +
+	"\x11com.sdk.events.v1B\vEventsProtoZ3github.com/pug-sh/sdk-go/gen/sdk/events/v1;eventsv1\xa2\x02\x03SEX\xaa\x02\rSdk.Events.V1\xca\x02\rSdk\\Events\\V1\xe2\x02\x19Sdk\\Events\\V1\\GPBMetadata\xea\x02\x0fSdk::Events::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_sdk_events_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_sdk_events_v1_events_proto_goTypes = []any{

@@ -620,6 +620,13 @@ type fakeProfiles struct {
 	got      *profilesv1.GetRequest
 	deadline time.Duration
 	err      error
+	listed   bool
+}
+
+// List records that a stream was asked for, and fails to open one.
+func (f *fakeProfiles) List(context.Context, *connect.Request[profilesv1.ListRequest]) (*connect.ServerStreamForClient[profilesv1.ListResponse], error) {
+	f.listed = true
+	return nil, connect.NewError(connect.CodeUnavailable, errors.New("fakeProfiles opens no stream"))
 }
 
 func (f *fakeProfiles) Get(ctx context.Context, req *connect.Request[profilesv1.GetRequest]) (*connect.Response[profilesv1.GetResponse], error) {

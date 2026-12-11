@@ -12,5 +12,9 @@
 // control flow: they return errors of type [*Error] and are never retried. [errors.Is] matches
 // an [*Error] to the sentinel for its status code, such as [ErrNotFound].
 //
+// Before its first send or read, the client asks the server which protocol versions it serves.
+// Against a server that can't serve this release, events and identifies wait in memory and reads
+// fail with an [*Error] matching [ErrIncompatible].
+//
 // Call [Client.Close] on shutdown so queued events and identifies are not lost.
 package pug

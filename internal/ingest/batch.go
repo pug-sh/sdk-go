@@ -111,6 +111,8 @@ type Batcher[T proto.Message] struct {
 	maxSize  int
 	maxWait  time.Duration
 	maxQueue int
+	// gate decides whether a batch may go now.
+	gate *QueueGate
 
 	sendCtx     context.Context //nolint:containedctx // lifetime of the background sender, canceled by an expired Close
 	cancelSends context.CancelFunc
@@ -130,8 +132,9 @@ type Batcher[T proto.Message] struct {
 }
 
 // NewBatcher starts a Batcher's background sender. onError, if set, receives every item that
-// cannot be delivered; names words the log messages.
-func NewBatcher[T proto.Message](s Sink[T], cfg BatchConfig, onError func(err error, items []T), log Logger, timeout time.Duration, names Items) *Batcher[T] {
+// cannot be delivered; names words the log messages; gate holds the batches the server can't
+// take yet.
+func NewBatcher[T proto.Message](s Sink[T], cfg BatchConfig, onError func(err error, items []T), log Logger, timeout time.Duration, names Items, gate *QueueGate) *Batcher[T] {
 	cfg = cfg.Resolve(log)
 	b := &Batcher[T]{
 		sink:      s,
@@ -142,6 +145,7 @@ func NewBatcher[T proto.Message](s Sink[T], cfg BatchConfig, onError func(err er
 		maxSize:   cfg.MaxSize,
 		maxWait:   cfg.MaxWait,
 		maxQueue:  cfg.MaxQueueSize,
+		gate:      gate,
 		kick:      make(chan struct{}, 1),
 		flushes:   make(chan chan struct{}),
 		quit:      make(chan struct{}),
@@ -200,7 +204,7 @@ func (b *Batcher[T]) Enqueue(item T) {
 	b.buf = append(b.buf, item)
 	full := len(b.buf) >= b.maxSize && !b.backoff
 	if !full {
-		b.armLocked()
+		b.armLocked(b.maxWait)
 	}
 	b.mu.Unlock()
 	if dropped != nil {
@@ -266,9 +270,12 @@ func (b *Batcher[T]) Close(ctx context.Context) error {
 	return err
 }
 
-// flushOnce stops at the first transient failure, since the rest would likely fail the same
-// way. Open, the failed and unsent chunks are re-queued in order for a retry after MaxWait;
-// closed, the failed chunk is dead-lettered and the rest left for close to report.
+// flushOnce sends the buffer once the gate lets it go. A refusal re-queues the whole buffer
+// for the gate's retry, or once closed dead-letters it, and a chunk answered Unimplemented goes
+// back to the gate before anything is dropped. Sending stops at the first transient failure,
+// since the rest would likely fail the same way. Open, the failed and unsent chunks are
+// re-queued in order for a retry after MaxWait; closed, the failed chunk is dead-lettered and the
+// rest left for close to report.
 func (b *Batcher[T]) flushOnce() {
 	b.mu.Lock()
 	if b.drained {
@@ -278,8 +285,18 @@ func (b *Batcher[T]) flushOnce() {
 	b.disarmLocked()
 	batch := b.buf
 	b.buf = nil
+	closed := b.closed
 	b.mu.Unlock()
 	if len(batch) == 0 {
+		return
+	}
+	if retry, refusal := b.ready(closed); refusal != nil {
+		if closed {
+			b.log.Error("client closed; "+b.names.Many+" dropped without a send", b.names.Many, len(batch), "err", refusal)
+			b.deadLetter(refusal, batch)
+		} else {
+			b.requeue(batch, retry)
+		}
 		return
 	}
 
@@ -297,6 +314,9 @@ func (b *Batcher[T]) flushOnce() {
 			chunk = chunk[p.Sent:]
 			chunks[i] = chunk
 		}
+		if connect.CodeOf(err) == connect.CodeUnimplemented && b.keepUnimplemented(err, chunks[i:]) {
+			return
+		}
 		switch {
 		case err == nil:
 			continue
@@ -311,16 +331,58 @@ func (b *Batcher[T]) flushOnce() {
 		if closed {
 			b.log.Error("client closed; "+b.names.Many+" dropped after a transient send failure", b.names.Many, len(chunk), "err", err)
 			b.deadLetter(err, chunk)
-			b.requeue(slices.Concat(chunks[i+1:]...), false)
+			b.requeue(slices.Concat(chunks[i+1:]...), 0)
 		} else {
 			b.log.Warn("transient send failure; will retry", b.names.Many, len(chunk), "err", err)
-			b.requeue(slices.Concat(chunks[i:]...), true)
+			b.requeue(slices.Concat(chunks[i:]...), b.maxWait)
 		}
 		return
 	}
 	b.mu.Lock()
 	b.backoff = false
 	b.mu.Unlock()
+}
+
+// ready asks the gate whether a batch may go now: Ready while open, Final once closed, within
+// one request timeout. After a refusal, retry is when the gate will ask again.
+func (b *Batcher[T]) ready(closed bool) (retry time.Duration, refusal error) {
+	ctx, cancel := context.WithTimeout(b.sendCtx, b.timeout)
+	defer cancel()
+	if closed {
+		return 0, b.gate.Final(ctx)
+	}
+	return b.gate.Ready(ctx)
+}
+
+// keepUnimplemented asks the gate again, before anything is dropped, about a chunk the server
+// answered Unimplemented; rest is that chunk and every chunk behind it. A fresh hold, or a re-ask
+// that failed, keeps them, and it returns true: open, they go back at the front for the gate's
+// retry; closed, the chunk is dead-lettered with the hold, or with its own error, and the rest
+// left for close to report. It returns false when the server still serves the package: the
+// Unimplemented stands, and the chunk is dropped as before.
+func (b *Batcher[T]) keepUnimplemented(err error, rest [][]T) bool {
+	ctx, cancel := context.WithTimeout(b.sendCtx, b.timeout)
+	retry, refusal := b.gate.Recheck(ctx)
+	cancel()
+	if refusal == nil {
+		return false
+	}
+	chunk := rest[0]
+	b.mu.Lock()
+	closed := b.closed
+	b.mu.Unlock()
+	if !closed {
+		b.log.Warn("send answered Unimplemented; will retry", b.names.Many, len(chunk), "err", err)
+		b.requeue(slices.Concat(rest...), retry)
+		return true
+	}
+	if _, held := errors.AsType[*Hold](refusal); held {
+		err = refusal
+	}
+	b.log.Error("client closed; "+b.names.Many+" dropped after a send answered Unimplemented", b.names.Many, len(chunk), "err", err)
+	b.deadLetter(err, chunk)
+	b.requeue(slices.Concat(rest[1:]...), 0)
+	return true
 }
 
 // The indexes come from the server, so one outside the chunk refuses nothing rather than panic
@@ -360,18 +422,20 @@ func (b *Batcher[T]) sendChunk(chunk []T) (err error) {
 	return b.sink.Send(ctx, chunk)
 }
 
-func (b *Batcher[T]) requeue(items []T, retry bool) {
+// requeue puts items back at the front of the buffer. Open, backoff turns on and the timer
+// re-arms to retry them after delay; closed, they wait for close to report them.
+func (b *Batcher[T]) requeue(items []T, delay time.Duration) {
 	b.mu.Lock()
 	b.buf = append(items, b.buf...)
 	var dropped []T
 	if over := len(b.buf) - b.maxQueue; over > 0 {
 		dropped = b.dropOldestLocked(over)
 	}
-	if retry {
+	if !b.closed {
 		// A timer an enqueue armed during the send would fire early; the wait runs from now.
 		b.backoff = true
 		b.disarmLocked()
-		b.armLocked()
+		b.armLocked(delay)
 	}
 	b.mu.Unlock()
 	if dropped != nil {
@@ -387,13 +451,13 @@ func (b *Batcher[T]) dropOldestLocked(n int) []T {
 	return dropped
 }
 
-func (b *Batcher[T]) armLocked() {
+func (b *Batcher[T]) armLocked(delay time.Duration) {
 	if b.timer != nil || b.closed {
 		return
 	}
 	b.timerGen++
 	gen := b.timerGen
-	b.timer = time.AfterFunc(b.maxWait, func() { b.timerFired(gen) })
+	b.timer = time.AfterFunc(delay, func() { b.timerFired(gen) })
 }
 
 func (b *Batcher[T]) disarmLocked() {

@@ -110,8 +110,9 @@ pug.New(pug.Options{
 	Batch:  pug.BatchConfig{MaxSize: 100, MaxWait: 5 * time.Second, MaxQueueSize: 10_000},
 	OnError: func(err error, lost pug.Undelivered) {
 		// dead-letter sink for lost.Events and lost.Identifies; err matches pug.ErrQueueOverflow
-		// or pug.ErrClosed, or is a *pug.Error for a failed send or a refusal, e.g.
-		// errors.Is(err, pug.ErrUnauthenticated)
+		// or pug.ErrClosed, or is a *pug.Error for a failed send, a refusal, or items still held
+		// at Close for an incompatible server, e.g. errors.Is(err, pug.ErrUnauthenticated) or
+		// errors.Is(err, pug.ErrIncompatible)
 	},
 })
 ```
@@ -251,6 +252,17 @@ if errors.As(err, &perr) {
 	log.Println(perr.Code, perr.Message)
 }
 ```
+
+## Server compatibility
+
+Before it sends or reads, the client asks the server which protocol versions it serves
+(`CheckCompatibility`, a call that carries no API key). Against a server that can't serve this
+release, most often one older than it, events and identifies wait in memory, up to
+`MaxQueueSize` each, until the server can take them, and reads fail with a `*pug.Error` matching
+`pug.ErrIncompatible` whose message says why and links to
+[compat.pugs.dev](https://compat.pugs.dev). If you host pug yourself, upgrade the server before
+the SDK, and route `/public.protocol.v1.ProtocolService/` to it like the other API paths: a proxy
+that answers 404 there makes a current server look older, and the client holds everything.
 
 ## Contributing
 
