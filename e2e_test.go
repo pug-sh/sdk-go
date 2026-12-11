@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	commonv1 "github.com/pug-sh/sdk-go/gen/common/v1"
+	protocolv1 "github.com/pug-sh/sdk-go/gen/public/protocol/v1"
+	"github.com/pug-sh/sdk-go/gen/public/protocol/v1/protocolv1connect"
 	eventsv1 "github.com/pug-sh/sdk-go/gen/sdk/events/v1"
 	"github.com/pug-sh/sdk-go/gen/sdk/events/v1/eventsv1connect"
 	sdkprofilesv1 "github.com/pug-sh/sdk-go/gen/sdk/profiles/v1"
@@ -49,6 +52,24 @@ type pugServer struct {
 	// legacy serves only Identify, as a server from before BatchIdentify does, so a
 	// BatchIdentify call gets a real 404.
 	legacy bool
+	// noCheck leaves CheckCompatibility out, as a server from before it does, so the call gets a
+	// real 404. Otherwise it serves every package the client calls at the minor it needs.
+	noCheck bool
+	checks  []checkCall
+}
+
+type checkCall struct {
+	req    *protocolv1.CheckCompatibilityRequest
+	header http.Header
+	// batches is how many BatchCreate calls the server had kept when this one arrived.
+	batches int
+}
+
+func (s *pugServer) CheckCompatibility(_ context.Context, req *connect.Request[protocolv1.CheckCompatibilityRequest]) (*connect.Response[protocolv1.CheckCompatibilityResponse], error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.checks = append(s.checks, checkCall{req: req.Msg, header: req.Header().Clone(), batches: len(s.batches)})
+	return connect.NewResponse(serving(requiredMinors)), nil
 }
 
 func (s *pugServer) saw(h http.Header) {
@@ -173,6 +194,9 @@ func (insightsServer) Query(context.Context, *connect.Request[insightsv1.QueryRe
 func startServer(t *testing.T, srv *pugServer, opts Options) (*Client, *logs) {
 	t.Helper()
 	mux := http.NewServeMux()
+	if !srv.noCheck {
+		mux.Handle(protocolv1connect.NewProtocolServiceHandler(srv))
+	}
 	mux.Handle(eventsv1connect.NewEventsServiceHandler(srv))
 	if srv.legacy {
 		mux.Handle(sdkprofilesv1connect.ProfilesSDKServiceIdentifyProcedure,
@@ -473,6 +497,7 @@ func TestE2EReadsHitTheirProcedures(t *testing.T) {
 	rec := &procedureRecorder{}
 	opt := connect.WithInterceptors(rec)
 	mux := http.NewServeMux()
+	mux.Handle(protocolv1connect.NewProtocolServiceHandler(&pugServer{}))
 	mux.Handle(profilesv1connect.NewProfilesServiceHandler(profilesv1connect.UnimplementedProfilesServiceHandler{}, opt))
 	mux.Handle(activityv1connect.NewActivityServiceHandler(activityv1connect.UnimplementedActivityServiceHandler{}, opt))
 	mux.Handle(insightsv1connect.NewInsightsServiceHandler(insightsv1connect.UnimplementedInsightsServiceHandler{}, opt))
@@ -484,33 +509,8 @@ func TestE2EReadsHitTheirProcedures(t *testing.T) {
 	}
 	defer c.Close(t.Context())
 
-	ctx := t.Context()
-	for _, tc := range []struct {
-		procedure string
-		call      func() error
-	}{
-		{profilesv1connect.ProfilesServiceGetProcedure, func() error { _, err := c.Profiles.Get(ctx, "p1"); return err }},
-		{profilesv1connect.ProfilesServiceGetByExternalIdProcedure, func() error { _, err := c.Profiles.GetByExternalID(ctx, "u1"); return err }},
-		{profilesv1connect.ProfilesServiceDeleteProcedure, func() error { _, err := c.Profiles.Delete(ctx, "p1"); return err }},
-		{profilesv1connect.ProfilesServiceListProcedure, func() error {
-			for _, err := range c.Profiles.List(ctx, nil) {
-				return err
-			}
-			return nil
-		}},
-		{activityv1connect.ActivityServiceGetActivityFeedProcedure, func() error { _, err := c.Activity.Feed(ctx, nil); return err }},
-		{activityv1connect.ActivityServiceGetEventExplorerProcedure, func() error { _, err := c.Activity.EventExplorer(ctx, nil); return err }},
-		{activityv1connect.ActivityServiceGetActivityHeatmapProcedure, func() error { _, err := c.Activity.Heatmap(ctx, nil); return err }},
-		{activityv1connect.ActivityServiceGetProfileSessionsProcedure, func() error { _, err := c.Activity.ProfileSessions(ctx, nil); return err }},
-		{activityv1connect.ActivityServiceGetProfileStatsProcedure, func() error { _, err := c.Activity.ProfileStats(ctx, nil); return err }},
-		{activityv1connect.ActivityServiceGetFilterSchemaProcedure, func() error { _, err := c.Activity.FilterSchema(ctx, nil); return err }},
-		{activityv1connect.ActivityServiceGetPropertyValuesProcedure, func() error { _, err := c.Activity.PropertyValues(ctx, nil); return err }},
-		{insightsv1connect.InsightsServiceQueryProcedure, func() error { _, err := c.Insights.Query(ctx, nil); return err }},
-		{insightsv1connect.InsightsServiceSegmentUsersProcedure, func() error { _, err := c.Insights.SegmentUsers(ctx, nil); return err }},
-		{insightsv1connect.InsightsServiceGetFilterSchemaProcedure, func() error { _, err := c.Insights.FilterSchema(ctx, nil); return err }},
-		{insightsv1connect.InsightsServiceGetPropertyValuesProcedure, func() error { _, err := c.Insights.PropertyValues(ctx, nil); return err }},
-	} {
-		err := tc.call()
+	for _, tc := range everyRead {
+		err := tc.call(t.Context(), c)
 		if connect.CodeOf(err) != connect.CodeUnimplemented {
 			t.Errorf("%s: err = %v, want the server's unimplemented", tc.procedure, err)
 		}
@@ -520,5 +520,66 @@ func TestE2EReadsHitTheirProcedures(t *testing.T) {
 		if got != tc.procedure {
 			t.Errorf("hit %s, want %s", got, tc.procedure)
 		}
+	}
+}
+
+func TestCheckCarriesNoAPIKey(t *testing.T) {
+	srv := &pugServer{}
+	c, l := startServer(t, srv, Options{})
+	c.Track("user_42", "my.custom")
+	if err := c.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.checks) != 1 || len(srv.headers) != 1 {
+		t.Fatalf("server got %d checks and %d batches; logs %v", len(srv.checks), len(srv.headers), l.records)
+	}
+	if key := srv.checks[0].header.Get("X-Api-Key"); key != "" {
+		t.Errorf("CheckCompatibility carried x-api-key %q", key)
+	}
+	if key := srv.headers[0].Get("X-Api-Key"); key != "prv_test" {
+		t.Errorf("BatchCreate carried x-api-key %q, want the key", key)
+	}
+}
+
+func TestCheckRequestNamesTheSDK(t *testing.T) {
+	srv := &pugServer{}
+	c, l := startServer(t, srv, Options{})
+	c.Track("user_42", "my.custom")
+	if err := c.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.checks) == 0 || len(srv.batches) != 1 {
+		t.Fatalf("server got %d checks and %d batches; logs %v", len(srv.checks), len(srv.batches), l.records)
+	}
+	got := srv.checks[0]
+	if req := got.req; req.GetSdk() != "sdk-go" || req.GetSdkVersion() != Version || !maps.Equal(req.GetRequiredMinors(), requiredMinors) {
+		t.Errorf("request = %v, want sdk-go %s needing %v", req, Version, requiredMinors)
+	}
+	if got.batches != 0 {
+		t.Errorf("the check arrived after %d batches, want before the first", got.batches)
+	}
+}
+
+// A server from before CheckCompatibility answers it with a real 404, which holds every package.
+func TestE2EAServerWithoutTheCheckHoldsEverything(t *testing.T) {
+	srv := &pugServer{noCheck: true}
+	dl := &deadLetters{}
+	c, _ := startServer(t, srv, Options{OnError: dl.record})
+	_, err := c.Profiles.Get(t.Context(), "p1")
+	want := "this server doesn't answer CheckCompatibility, so it is older than sdk-go " + Version + " supports. https://compat.pugs.dev/#sdk-go"
+	var perr *Error
+	if !errors.As(err, &perr) || !errors.Is(err, ErrIncompatible) || perr.Message != want {
+		t.Errorf("Get = %v, want an *Error matching ErrIncompatible with %q", err, want)
+	}
+	c.Track("user_42", "my.custom")
+	if err := c.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := dl.all(); len(got) != 1 || !errors.Is(got[0].err, ErrIncompatible) || len(srv.batches) != 0 {
+		t.Errorf("dead letters = %v, batches = %v; want the event held and reported", got, srv.batches)
 	}
 }

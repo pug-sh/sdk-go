@@ -24,6 +24,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	protocolv1 "github.com/pug-sh/sdk-go/gen/public/protocol/v1"
+	"github.com/pug-sh/sdk-go/gen/public/protocol/v1/protocolv1connect"
 	eventsv1 "github.com/pug-sh/sdk-go/gen/sdk/events/v1"
 	"github.com/pug-sh/sdk-go/gen/sdk/events/v1/eventsv1connect"
 	sdkprofilesv1 "github.com/pug-sh/sdk-go/gen/sdk/profiles/v1"
@@ -51,7 +53,8 @@ type Options struct {
 	// Batch tunes the ingestion buffer.
 	Batch BatchConfig
 	// OnError receives queued events and identifies that could not be delivered: a permanent
-	// send failure, ones the server refused, a queue overflow, or ones still undelivered at Close.
+	// send failure, ones the server refused, a queue overflow, or ones still undelivered at Close,
+	// such as those held for a server that can't take them.
 	OnError OnError
 	// Logger receives the SDK's warnings and errors. Defaults to slog.Default().
 	Logger *slog.Logger
@@ -68,7 +71,8 @@ type BatchConfig struct {
 	// one request. Defaults to 100; capped at 1000.
 	MaxSize int
 	// MaxWait is the longest an event waits before its batch is sent, and the retry interval
-	// after a transient failure. Defaults to 5s.
+	// after a transient failure. Defaults to 5s. While the server can't take the queue's items
+	// (see [ErrIncompatible]), the queue retries when the server is checked again instead.
 	MaxWait time.Duration
 	// MaxQueueSize bounds the buffer: when it is full, the oldest event is dropped and
 	// reported to OnError. Defaults to 10,000.
@@ -79,9 +83,10 @@ type BatchConfig struct {
 // err matches [ErrQueueOverflow] or [ErrClosed] under [errors.Is], or is an [*Error] for a
 // failed send. Events or identifies the server refused for breaking a validation rule, while it
 // kept the rest of their batch, come with an [*Error] matching [ErrInvalidArgument] that names
-// the first three and the rules they broke. It runs on the goroutine that called Track or
-// Identify or on a background sender, so it must be safe for concurrent use, return promptly,
-// and not call Flush or Close.
+// the first three and the rules they broke. Ones still held at Close, because the server can't
+// serve what this release needs, come with an [*Error] matching [ErrIncompatible] that says why.
+// It runs on the goroutine that called Track or Identify or on a background sender, so it must
+// be safe for concurrent use, return promptly, and not call Flush or Close.
 type OnError func(err error, lost Undelivered)
 
 // Undelivered is what one failure lost. Either slice may be empty.
@@ -107,6 +112,7 @@ type Client struct {
 	Insights *InsightsClient
 
 	rpc        rpcClients
+	gate       *ingest.Gate
 	events     ingest.Builder
 	queue      *ingest.Batcher[*Event]
 	identifies *ingest.Batcher[*Identify]
@@ -162,8 +168,18 @@ func newClient(rpc rpcClients, opts Options, sessionID string) *Client {
 		onEvents = func(err error, events []*Event) { onError(sendError(err), Undelivered{Events: events}) }
 		onIdentifies = func(err error, identifies []*Identify) { onError(sendError(err), Undelivered{Identifies: identifies}) }
 	}
-	c.queue = ingest.NewBatcher[*Event](eventSink{client: rpc.events, log: log}, batch, onEvents, log, timeout, ingest.EventItems, nil)
-	c.identifies = ingest.NewBatcher[*Identify](&identifySink{client: rpc.profilesSDK, log: log}, batch, onIdentifies, log, timeout, ingest.IdentifyItems, nil)
+	c.gate = ingest.NewGate(ingest.GateConfig{
+		Check:          checkCompatibility(rpc.protocol),
+		SDK:            sdkName,
+		Version:        Version,
+		RequiredMinors: requiredMinors,
+		Timeout:        timeout,
+		Log:            log,
+	})
+	eventsGate := c.gate.Queue(pkgEvents, ingest.EventItems, batch.MaxQueueSize)
+	identifiesGate := c.gate.Queue(pkgIdentify, ingest.IdentifyItems, batch.MaxQueueSize)
+	c.queue = ingest.NewBatcher[*Event](eventSink{client: rpc.events, log: log}, batch, onEvents, log, timeout, ingest.EventItems, eventsGate)
+	c.identifies = ingest.NewBatcher[*Identify](&identifySink{client: rpc.profilesSDK, log: log}, batch, onIdentifies, log, timeout, ingest.IdentifyItems, identifiesGate)
 	c.Profiles = &ProfilesClient{c}
 	c.Activity = &ActivityClient{c}
 	c.Insights = &InsightsClient{c}
@@ -191,6 +207,7 @@ func (c *Client) Track(distinctID string, kind Kind, opts ...TrackOption) {
 	}
 	o := trackOpts(opts)
 	if ev := c.events.Build(string(kind), distinctID, o.props, o.Options); ev != nil {
+		c.gate.Prefetch()
 		c.queue.Enqueue(ev)
 	}
 }
@@ -218,6 +235,7 @@ func (c *Client) TrackWellKnown(distinctID string, event proto.Message, opts ...
 	}
 	o := trackOpts(opts)
 	if ev := c.events.BuildWellKnown(kind, distinctID, msg, o.props, o.Options); ev != nil {
+		c.gate.Prefetch()
 		c.queue.Enqueue(ev)
 	}
 }
@@ -284,6 +302,7 @@ func (c *Client) Identify(externalID string, opts ...IdentifyOption) {
 		c.log.Error("identify dropped: too large to send", "bytes", size, "limit", ingest.MaxIdentifyBytes)
 		return
 	}
+	c.gate.Prefetch()
 	c.identifies.Enqueue(req)
 }
 
@@ -329,19 +348,21 @@ func toStruct(traits Traits) (*structpb.Struct, error) {
 
 // Flush sends the queued events and identifies now. It returns once an attempt in progress and
 // its own attempt have finished, or with ctx's error if ctx ends first. It does not guarantee
-// empty queues: a transient failure keeps items queued for a later retry. Use Close to drain
-// on shutdown.
+// empty queues: a transient failure, or a server that can't take them yet, keeps items queued
+// for a later retry. Use Close to drain on shutdown.
 func (c *Client) Flush(ctx context.Context) error {
 	return both(ctx, c.queue.Flush, c.identifies.Flush)
 }
 
 // Close drains both queues and stops their background senders; later Track and Identify calls
 // are dropped with a warning. Events and identifies that cannot be delivered, including any
-// left when ctx ends, are reported to OnError. It returns ctx's error if ctx ended before the
-// drain finished.
+// held for an incompatible server or left when ctx ends, are reported to OnError. It returns
+// ctx's error if ctx ended before the drain finished. Reads keep working after Close.
 func (c *Client) Close(ctx context.Context) error {
 	c.closed.Store(true)
-	return both(ctx, c.queue.Close, c.identifies.Close)
+	err := both(ctx, c.queue.Close, c.identifies.Close)
+	c.gate.Close(ctx)
+	return err
 }
 
 // both runs the event and identify queues' step concurrently and returns the events error,
@@ -371,8 +392,10 @@ func (c *Client) recoverPanic(method string, args ...any) {
 	}
 }
 
-// rpcClients are the Connect clients for the Pug API; each request carries the API key.
+// rpcClients are the Connect clients for the Pug API. Every request but CheckCompatibility
+// carries the API key.
 type rpcClients struct {
+	protocol    protocolv1connect.ProtocolServiceClient
 	events      eventsv1connect.EventsServiceClient
 	profilesSDK sdkprofilesv1connect.ProfilesSDKServiceClient
 	profiles    profilesv1connect.ProfilesServiceClient
@@ -383,11 +406,23 @@ type rpcClients struct {
 func newRPCClients(httpClient connect.HTTPClient, endpoint, apiKey string) rpcClients {
 	opt := connect.WithInterceptors(apiKeyInterceptor{key: apiKey})
 	return rpcClients{
+		protocol:    protocolv1connect.NewProtocolServiceClient(httpClient, endpoint),
 		events:      eventsv1connect.NewEventsServiceClient(httpClient, endpoint, opt),
 		profilesSDK: sdkprofilesv1connect.NewProfilesSDKServiceClient(httpClient, endpoint, opt),
 		profiles:    profilesv1connect.NewProfilesServiceClient(httpClient, endpoint, opt),
 		activity:    activityv1connect.NewActivityServiceClient(httpClient, endpoint, opt),
 		insights:    insightsv1connect.NewInsightsServiceClient(httpClient, endpoint, opt),
+	}
+}
+
+// checkCompatibility makes the gate's call on the protocol client.
+func checkCompatibility(client protocolv1connect.ProtocolServiceClient) ingest.CheckFunc {
+	return func(ctx context.Context, req *protocolv1.CheckCompatibilityRequest) (*protocolv1.CheckCompatibilityResponse, error) {
+		res, err := client.CheckCompatibility(ctx, connect.NewRequest(req))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
 	}
 }
 

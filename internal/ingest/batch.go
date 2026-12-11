@@ -111,7 +111,7 @@ type Batcher[T proto.Message] struct {
 	maxSize  int
 	maxWait  time.Duration
 	maxQueue int
-	// gate decides whether a batch may go now. A nil gate lets every batch go.
+	// gate decides whether a batch may go now.
 	gate *QueueGate
 
 	sendCtx     context.Context //nolint:containedctx // lifetime of the background sender, canceled by an expired Close
@@ -346,9 +346,6 @@ func (b *Batcher[T]) flushOnce() {
 // ready asks the gate whether a batch may go now: Ready while open, Final once closed, within
 // one request timeout. After a refusal, retry is when the gate will ask again.
 func (b *Batcher[T]) ready(closed bool) (retry time.Duration, refusal error) {
-	if b.gate == nil {
-		return 0, nil
-	}
 	ctx, cancel := context.WithTimeout(b.sendCtx, b.timeout)
 	defer cancel()
 	if closed {
@@ -364,9 +361,6 @@ func (b *Batcher[T]) ready(closed bool) (retry time.Duration, refusal error) {
 // left for close to report. It returns false when the server still serves the package: the
 // Unimplemented stands, and the chunk is dropped as before.
 func (b *Batcher[T]) keepUnimplemented(err error, rest [][]T) bool {
-	if b.gate == nil {
-		return false
-	}
 	ctx, cancel := context.WithTimeout(b.sendCtx, b.timeout)
 	retry, refusal := b.gate.Recheck(ctx)
 	cancel()

@@ -8,6 +8,9 @@ import (
 	profilesv1 "github.com/pug-sh/sdk-go/gen/shared/profiles/v1"
 )
 
+// sdkName names this SDK to CheckCompatibility, and in the compatibility page's links.
+const sdkName = "sdk-go"
+
 // The protocol packages the client's operations call, from their generated descriptors.
 // requiredMinors, generated from protocol.json, holds each one's minor.
 var (
