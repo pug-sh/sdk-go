@@ -162,8 +162,8 @@ func newClient(rpc rpcClients, opts Options, sessionID string) *Client {
 		onEvents = func(err error, events []*Event) { onError(sendError(err), Undelivered{Events: events}) }
 		onIdentifies = func(err error, identifies []*Identify) { onError(sendError(err), Undelivered{Identifies: identifies}) }
 	}
-	c.queue = ingest.NewBatcher[*Event](eventSink{client: rpc.events, log: log}, batch, onEvents, log, timeout, ingest.EventItems)
-	c.identifies = ingest.NewBatcher[*Identify](&identifySink{client: rpc.profilesSDK, log: log}, batch, onIdentifies, log, timeout, ingest.IdentifyItems)
+	c.queue = ingest.NewBatcher[*Event](eventSink{client: rpc.events, log: log}, batch, onEvents, log, timeout, ingest.EventItems, nil)
+	c.identifies = ingest.NewBatcher[*Identify](&identifySink{client: rpc.profilesSDK, log: log}, batch, onIdentifies, log, timeout, ingest.IdentifyItems, nil)
 	c.Profiles = &ProfilesClient{c}
 	c.Activity = &ActivityClient{c}
 	c.Insights = &InsightsClient{c}

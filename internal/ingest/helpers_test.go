@@ -180,16 +180,26 @@ func respondBlocked(ctx context.Context, _ int) (*protocolv1.CheckCompatibilityR
 
 var errNoCheck = connect.NewError(connect.CodeUnimplemented, errors.New("404 Not Found"))
 
-func newTestGate(f *fakeCheck) (*Gate, *logs) {
-	l, log := newLogs()
-	return NewGate(GateConfig{
+func testGateConfig(f *fakeCheck, log Logger) GateConfig {
+	return GateConfig{
 		Check:          f.Check,
 		SDK:            "sdk-go",
 		Version:        "0.2.0",
 		RequiredMinors: testMinors,
 		Timeout:        10 * time.Second,
 		Log:            log,
-	}), l
+	}
+}
+
+func newTestGate(f *fakeCheck) (*Gate, *logs) {
+	l, log := newLogs()
+	return NewGate(testGateConfig(f, log)), l
+}
+
+// testGate is an events queue's gate on a server that serves every package, for batcher tests
+// about something else.
+func testGate(log Logger) *QueueGate {
+	return NewGate(testGateConfig(&fakeCheck{respond: servesAll()}, log)).Queue(testEvents, EventItems, defaultMaxQueueSize)
 }
 
 func (l *logs) infos() []record { return l.at(slog.LevelInfo) }
