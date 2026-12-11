@@ -261,8 +261,8 @@ release, most often one older than it, events and identifies wait in memory, up 
 `MaxQueueSize` each, until the server can take them, and reads fail with a `*pug.Error` matching
 `pug.ErrIncompatible` whose message says why and links to
 [compat.pugs.dev](https://compat.pugs.dev). If you host pug yourself, upgrade the server before
-the SDK, and route `/public.protocol.v1.ProtocolService/` to it like the other API paths, since a
-server that doesn't answer the check counts as one too old for this release.
+the SDK, and route `/public.protocol.v1.ProtocolService/` to it like the other API paths: a proxy
+that answers 404 there makes a current server look older, and the client holds everything.
 
 ## Contributing
 

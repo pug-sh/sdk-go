@@ -201,7 +201,7 @@ idioms; those SDKs would get the same safety their own way (keyword arguments, s
   checks every event is delivered or dead-lettered exactly once; run it under `-race`.
 - Client tests use fake Connect clients; `e2e_test.go` runs the SDK against an in-process Connect
   server (`httptest`), covering the wire format, the API key header and its absence on
-  `CheckCompatibility`, a server that doesn't answer the check, streaming `List`, error mapping
+  `CheckCompatibility`, a server without the check, streaming `List`, error mapping
   and timeouts.
 - The never-fails contract is asserted through a capturing `slog.Handler` standing in for
   sdk-node's console spies.
