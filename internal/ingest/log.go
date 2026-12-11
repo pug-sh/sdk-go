@@ -16,5 +16,6 @@ func (l Logger) get() *slog.Logger {
 	return slog.Default()
 }
 
+func (l Logger) Info(msg string, args ...any)  { l.get().Info("pug: "+msg, args...) }
 func (l Logger) Warn(msg string, args ...any)  { l.get().Warn("pug: "+msg, args...) }
 func (l Logger) Error(msg string, args ...any) { l.get().Error("pug: "+msg, args...) }
