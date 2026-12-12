@@ -647,8 +647,8 @@ const file_common_events_v1_file_events_proto_rawDesc = "" +
 	"\vexport_type\x18\x02 \x01(\tR\n" +
 	"exportType\x12&\n" +
 	"\n" +
-	"size_bytes\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\tsizeBytes:\x14\x82\xb5\x18\x10export_completedB\xc7\x01\n" +
-	"\x14com.common.events.v1B\x0fFileEventsProtoP\x01Z<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1b\beditionsp\xe8\a"
+	"size_bytes\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\tsizeBytes:\x14\x82\xb5\x18\x10export_completedB\xcf\x01\n" +
+	"\x14com.common.events.v1B\x0fFileEventsProtoZ<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_events_v1_file_events_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_common_events_v1_file_events_proto_goTypes = []any{

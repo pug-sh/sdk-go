@@ -436,7 +436,7 @@ var File_common_v1_filters_proto protoreflect.FileDescriptor
 
 const file_common_v1_filters_proto_rawDesc = "" +
 	"\n" +
-	"\x17common/v1/filters.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dcommon/v1/filter_schema.proto\"\xbf\x1b\n" +
+	"\x17common/v1/filters.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dcommon/v1/filter_schema.proto\"\xc1\x1b\n" +
 	"\x0ePropertyFilter\x12L\n" +
 	"\bproperty\x18\x01 \x01(\tB0\xbaH-\xc8\x01\x01r(2&^\\$?[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_-]+)*$R\bproperty\x12D\n" +
 	"\boperator\x18\x02 \x01(\x0e2\x19.common.v1.FilterOperatorB\r\xbaH\n" +
@@ -450,10 +450,10 @@ const file_common_v1_filters_proto_rawDesc = "" +
 	"\"property_filter.values_not_allowed\x12&values must be empty for this operator\x1a\xa7\x02(this.operator == common.v1.FilterOperator.FILTER_OPERATOR_IN|| this.operator == common.v1.FilterOperator.FILTER_OPERATOR_NOT_IN|| this.operator == common.v1.FilterOperator.FILTER_OPERATOR_BETWEEN|| this.operator == common.v1.FilterOperator.FILTER_OPERATOR_NOT_BETWEEN)|| this.values.size() == 0\x1a\x8e\x02\n" +
 	"+property_filter.between_requires_two_values\x126between/not_between operators require exactly 2 values\x1a\xa6\x01!(this.operator == common.v1.FilterOperator.FILTER_OPERATOR_BETWEEN|| this.operator == common.v1.FilterOperator.FILTER_OPERATOR_NOT_BETWEEN)|| this.values.size() == 2\x1a\x8a\x02\n" +
 	"3property_filter.value_not_allowed_for_set_operators\x123value must be empty for is_set/is_not_set operators\x1a\x9d\x01!(this.operator == common.v1.FilterOperator.FILTER_OPERATOR_IS_SET|| this.operator == common.v1.FilterOperator.FILTER_OPERATOR_IS_NOT_SET)|| this.value == ''\x1a\xb8\x02\n" +
-	"&property_filter.between_ordered_values\x123between/not_between requires values[0] <= values[1]\x1a\xd8\x01!(this.operator == common.v1.FilterOperator.FILTER_OPERATOR_BETWEEN|| this.operator == common.v1.FilterOperator.FILTER_OPERATOR_NOT_BETWEEN)|| this.values.size() < 2|| double(this.values[0]) <= double(this.values[1])\"p\n" +
+	"&property_filter.between_ordered_values\x123between/not_between requires values[0] <= values[1]\x1a\xd8\x01!(this.operator == common.v1.FilterOperator.FILTER_OPERATOR_BETWEEN|| this.operator == common.v1.FilterOperator.FILTER_OPERATOR_NOT_BETWEEN)|| this.values.size() < 2|| double(this.values[0]) <= double(this.values[1])X\x02\"r\n" +
 	"\vEventFilter\x12,\n" +
 	"\x04kind\x18\x01 \x01(\tB\x18\xbaH\x15r\x132\x11^[a-zA-Z0-9_.-]*$R\x04kind\x123\n" +
-	"\afilters\x18\x02 \x03(\v2\x19.common.v1.PropertyFilterR\afilters*\xbd\x03\n" +
+	"\afilters\x18\x02 \x03(\v2\x19.common.v1.PropertyFilterR\afiltersX\x02*\xbf\x03\n" +
 	"\x0eFilterOperator\x12\x1f\n" +
 	"\x1bFILTER_OPERATOR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16FILTER_OPERATOR_EQUALS\x10\x01\x12\x1e\n" +
@@ -470,13 +470,13 @@ const file_common_v1_filters_proto_rawDesc = "" +
 	"\x12FILTER_OPERATOR_IN\x10\v\x12\x1a\n" +
 	"\x16FILTER_OPERATOR_NOT_IN\x10\f\x12\x1b\n" +
 	"\x17FILTER_OPERATOR_BETWEEN\x10\r\x12\x1f\n" +
-	"\x1bFILTER_OPERATOR_NOT_BETWEEN\x10\x0e*f\n" +
+	"\x1bFILTER_OPERATOR_NOT_BETWEEN\x10\x0e0\x02*h\n" +
 	"\x0fLogicalOperator\x12 \n" +
 	"\x1cLOGICAL_OPERATOR_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LOGICAL_OPERATOR_AND\x10\x01\x12\x17\n" +
-	"\x13LOGICAL_OPERATOR_OR\x10\x02B\x93\x01\n" +
-	"\rcom.common.v1B\fFiltersProtoP\x01Z/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
-	"Common::V1b\beditionsp\xe8\a"
+	"\x13LOGICAL_OPERATOR_OR\x10\x020\x02B\x9b\x01\n" +
+	"\rcom.common.v1B\fFiltersProtoZ/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
+	"Common::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_v1_filters_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_common_v1_filters_proto_msgTypes = make([]protoimpl.MessageInfo, 2)

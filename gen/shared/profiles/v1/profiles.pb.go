@@ -2624,23 +2624,23 @@ var File_shared_profiles_v1_profiles_proto protoreflect.FileDescriptor
 
 const file_shared_profiles_v1_profiles_proto_rawDesc = "" +
 	"\n" +
-	"!shared/profiles/v1/profiles.proto\x12\x12shared.profiles.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dcommon/v1/filter_schema.proto\x1a\x17common/v1/filters.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"'\n" +
+	"!shared/profiles/v1/profiles.proto\x12\x12shared.profiles.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dcommon/v1/filter_schema.proto\x1a\x17common/v1/filters.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\")\n" +
 	"\rDeleteRequest\x12\x16\n" +
-	"\x02id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x02id\"C\n" +
+	"\x02id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x02idX\x02\"E\n" +
 	"\x18DeleteDataSubjectRequest\x12'\n" +
 	"\vexternal_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\n" +
-	"externalId\"t\n" +
+	"externalIdX\x02\"v\n" +
 	"\x0eDeleteResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12C\n" +
-	"\x06status\x18\x02 \x01(\x0e2+.shared.profiles.v1.ComplianceRequestStatusR\x06status\"\x7f\n" +
+	"\x06status\x18\x02 \x01(\x0e2+.shared.profiles.v1.ComplianceRequestStatusR\x06statusX\x02\"\x81\x01\n" +
 	"\x19DeleteDataSubjectResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12C\n" +
-	"\x06status\x18\x02 \x01(\x0e2+.shared.profiles.v1.ComplianceRequestStatusR\x06status\"B\n" +
+	"\x06status\x18\x02 \x01(\x0e2+.shared.profiles.v1.ComplianceRequestStatusR\x06statusX\x02\"D\n" +
 	"\x19GetDeletionRequestRequest\x12%\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\trequestId\"\x81\x03\n" +
+	"request_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\trequestIdX\x02\"\x83\x03\n" +
 	"\x1aGetDeletionRequestResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
@@ -2652,26 +2652,26 @@ const file_shared_profiles_v1_profiles_proto_rawDesc = "" +
 	"\x11events_identified\x18\x05 \x01(\x03R\x10eventsIdentified\x12=\n" +
 	"\frequested_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vrequestedAt\x12=\n" +
 	"\fcompleted_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x12\x14\n" +
-	"\x05error\x18\b \x01(\tR\x05error\"d\n" +
+	"\x05error\x18\b \x01(\tR\x05errorX\x02\"f\n" +
 	"\x16GetByExternalIdRequest\x12'\n" +
 	"\vexternal_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"externalId\x12!\n" +
-	"\finclude_bots\x18\x02 \x01(\bR\vincludeBots\"P\n" +
+	"\finclude_bots\x18\x02 \x01(\bR\vincludeBotsX\x02\"R\n" +
 	"\x17GetByExternalIdResponse\x125\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1b.shared.profiles.v1.ProfileR\aprofile\"G\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1b.shared.profiles.v1.ProfileR\aprofileX\x02\"I\n" +
 	"\n" +
 	"GetRequest\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x02id\x12!\n" +
-	"\finclude_bots\x18\x02 \x01(\bR\vincludeBots\"D\n" +
+	"\finclude_bots\x18\x02 \x01(\bR\vincludeBotsX\x02\"F\n" +
 	"\vGetResponse\x125\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1b.shared.profiles.v1.ProfileR\aprofile\"\x84\x01\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1b.shared.profiles.v1.ProfileR\aprofileX\x02\"\x86\x01\n" +
 	"\vFilterGroup\x12=\n" +
 	"\afilters\x18\x01 \x03(\v2\x19.common.v1.PropertyFilterB\b\xbaH\x05\x92\x01\x02\b\x01R\afilters\x126\n" +
-	"\boperator\x18\x02 \x01(\x0e2\x1a.common.v1.LogicalOperatorR\boperator\"\xa9\x01\n" +
+	"\boperator\x18\x02 \x01(\x0e2\x1a.common.v1.LogicalOperatorR\boperatorX\x02\"\xab\x01\n" +
 	"\x17ProfileListSortProperty\x12L\n" +
 	"\bproperty\x18\x01 \x01(\tB0\xbaH-\xc8\x01\x01r(2&^\\$?[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_-]+)*$R\bproperty\x12@\n" +
 	"\x06source\x18\x02 \x01(\x0e2\x19.common.v1.PropertySourceB\r\xbaH\n" +
-	"\xc8\x01\x01\x82\x01\x04\x18\x01\x18\x03R\x06source\"\xbe\x05\n" +
+	"\xc8\x01\x01\x82\x01\x04\x18\x01\x18\x03R\x06sourceX\x02\"\xc0\x05\n" +
 	"\vListRequest\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x01 \x01(\tR\tpageToken\x12D\n" +
@@ -2681,10 +2681,10 @@ const file_shared_profiles_v1_profiles_proto_rawDesc = "" +
 	"\x04sort\x18\x05 \x01(\x0e2#.shared.profiles.v1.ProfileListSortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12]\n" +
 	"\x0esort_direction\x18\x06 \x01(\x0e2,.shared.profiles.v1.ProfileListSortDirectionB\b\xbaH\x05\x82\x01\x02\x10\x01R\rsortDirection\x12P\n" +
 	"\rsort_property\x18\a \x01(\v2+.shared.profiles.v1.ProfileListSortPropertyR\fsortProperty:\xe0\x01\xbaH\xdc\x01\x1a\xd9\x01\n" +
-	"\x1alist_request.sort_property\x12Rsort_property is required with PROFILE_LIST_SORT_PROPERTY and allowed only with it\x1aghas(this.sort_property) == (this.sort == shared.profiles.v1.ProfileListSort.PROFILE_LIST_SORT_PROPERTY)\"o\n" +
+	"\x1alist_request.sort_property\x12Rsort_property is required with PROFILE_LIST_SORT_PROPERTY and allowed only with it\x1aghas(this.sort_property) == (this.sort == shared.profiles.v1.ProfileListSort.PROFILE_LIST_SORT_PROPERTY)X\x02\"q\n" +
 	"\fListResponse\x127\n" +
 	"\bprofiles\x18\x01 \x03(\v2\x1b.shared.profiles.v1.ProfileR\bprofiles\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xcb\x03\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageTokenX\x02\"\xcd\x03\n" +
 	"\x16ProfileActivitySummary\x129\n" +
 	"\n" +
 	"first_seen\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tfirstSeen\x127\n" +
@@ -2702,7 +2702,7 @@ const file_shared_profiles_v1_profiles_proto_rawDesc = "" +
 	"\acountry\x18\v \x01(\tR\acountry\x12\x16\n" +
 	"\x06region\x18\f \x01(\tR\x06region\x12\x12\n" +
 	"\x04city\x18\r \x01(\tR\x04city\x12\x10\n" +
-	"\x03bot\x18\x0e \x01(\bR\x03bot\"\xd4\x02\n" +
+	"\x03bot\x18\x0e \x01(\bR\x03botX\x02\"\xd6\x02\n" +
 	"\aProfile\x12;\n" +
 	"\vcreate_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x1f\n" +
@@ -2716,13 +2716,13 @@ const file_shared_profiles_v1_profiles_proto_rawDesc = "" +
 	"project_id\x18\x05 \x01(\tR\tprojectId\x12;\n" +
 	"\vupdate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updateTime\x12F\n" +
-	"\bactivity\x18\a \x01(\v2*.shared.profiles.v1.ProfileActivitySummaryR\bactivity*\xe4\x01\n" +
+	"\bactivity\x18\a \x01(\v2*.shared.profiles.v1.ProfileActivitySummaryR\bactivityX\x02*\xe6\x01\n" +
 	"\x17ComplianceRequestStatus\x12)\n" +
 	"%COMPLIANCE_REQUEST_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!COMPLIANCE_REQUEST_STATUS_PENDING\x10\x01\x12(\n" +
 	"$COMPLIANCE_REQUEST_STATUS_PROCESSING\x10\x02\x12'\n" +
 	"#COMPLIANCE_REQUEST_STATUS_COMPLETED\x10\x03\x12$\n" +
-	" COMPLIANCE_REQUEST_STATUS_FAILED\x10\x04*\x9f\x02\n" +
+	" COMPLIANCE_REQUEST_STATUS_FAILED\x10\x040\x02*\xa1\x02\n" +
 	"\x0fProfileListSort\x12!\n" +
 	"\x1dPROFILE_LIST_SORT_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dPROFILE_LIST_SORT_CREATE_TIME\x10\x01\x12 \n" +
@@ -2731,19 +2731,19 @@ const file_shared_profiles_v1_profiles_proto_rawDesc = "" +
 	"\x1bPROFILE_LIST_SORT_PAGEVIEWS\x10\x04\x12\"\n" +
 	"\x1ePROFILE_LIST_SORT_TOTAL_EVENTS\x10\x05\x12\x1e\n" +
 	"\x1aPROFILE_LIST_SORT_SESSIONS\x10\x06\x12\x1e\n" +
-	"\x1aPROFILE_LIST_SORT_PROPERTY\x10\a*\x9e\x01\n" +
+	"\x1aPROFILE_LIST_SORT_PROPERTY\x10\a0\x02*\xa0\x01\n" +
 	"\x18ProfileListSortDirection\x12+\n" +
 	"'PROFILE_LIST_SORT_DIRECTION_UNSPECIFIED\x10\x00\x12*\n" +
 	"&PROFILE_LIST_SORT_DIRECTION_DESCENDING\x10\x01\x12)\n" +
-	"%PROFILE_LIST_SORT_DIRECTION_ASCENDING\x10\x022\xd6\x04\n" +
+	"%PROFILE_LIST_SORT_DIRECTION_ASCENDING\x10\x020\x022\xd6\x04\n" +
 	"\x0fProfilesService\x12H\n" +
 	"\x03Get\x12\x1e.shared.profiles.v1.GetRequest\x1a\x1f.shared.profiles.v1.GetResponse\"\x00\x12l\n" +
 	"\x0fGetByExternalId\x12*.shared.profiles.v1.GetByExternalIdRequest\x1a+.shared.profiles.v1.GetByExternalIdResponse\"\x00\x12M\n" +
 	"\x04List\x12\x1f.shared.profiles.v1.ListRequest\x1a .shared.profiles.v1.ListResponse\"\x000\x01\x12Q\n" +
 	"\x06Delete\x12!.shared.profiles.v1.DeleteRequest\x1a\".shared.profiles.v1.DeleteResponse\"\x00\x12r\n" +
 	"\x11DeleteDataSubject\x12,.shared.profiles.v1.DeleteDataSubjectRequest\x1a-.shared.profiles.v1.DeleteDataSubjectResponse\"\x00\x12u\n" +
-	"\x12GetDeletionRequest\x12-.shared.profiles.v1.GetDeletionRequestRequest\x1a..shared.profiles.v1.GetDeletionRequestResponse\"\x00B\xcd\x01\n" +
-	"\x16com.shared.profiles.v1B\rProfilesProtoP\x01Z:github.com/pug-sh/sdk-go/gen/shared/profiles/v1;profilesv1\xa2\x02\x03SPX\xaa\x02\x12Shared.Profiles.V1\xca\x02\x12Shared\\Profiles\\V1\xe2\x02\x1eShared\\Profiles\\V1\\GPBMetadata\xea\x02\x14Shared::Profiles::V1b\beditionsp\xe8\a"
+	"\x12GetDeletionRequest\x12-.shared.profiles.v1.GetDeletionRequestRequest\x1a..shared.profiles.v1.GetDeletionRequestResponse\"\x00B\xd5\x01\n" +
+	"\x16com.shared.profiles.v1B\rProfilesProtoZ:github.com/pug-sh/sdk-go/gen/shared/profiles/v1;profilesv1\xa2\x02\x03SPX\xaa\x02\x12Shared.Profiles.V1\xca\x02\x12Shared\\Profiles\\V1\xe2\x02\x1eShared\\Profiles\\V1\\GPBMetadata\xea\x02\x14Shared::Profiles::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_shared_profiles_v1_profiles_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_shared_profiles_v1_profiles_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
