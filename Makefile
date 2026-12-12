@@ -13,7 +13,7 @@
 # never touch BSR (proto/ + gen/ are committed). To bump: run `make proto-latest` for the newest
 # commit, set PROTO_COMMIT below, then `make sync-protos && make protos` and review the diff.
 PROTO_MODULE := buf.build/pugsh/pug
-PROTO_COMMIT := 17a8a79d24394840a8ccc3fc7ea75f27
+PROTO_COMMIT := 4139774705004e4eaff8ad8cadd7ff2f
 
 # Re-vendor proto/ from the pinned BSR commit. `buf export` is a read-only download; --path is an
 # allowlist and buf pulls in transitive imports (buf/validate, google WKTs) automatically. Like

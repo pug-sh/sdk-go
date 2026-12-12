@@ -26,7 +26,7 @@ const (
 // Page URL, title, referrer, and UTM parameters are provided by SDK-injected
 // auto-properties ($url, $pageTitle, $referrer, $utmSource, $utmMedium,
 // $utmCampaign, $utmTerm, $utmContent) on every event. SDK authors:
-// do not add these as typed fields here — let the auto-property pipeline
+// do not add these as typed fields here; let the auto-property pipeline
 // supply them so they stay consistent across all event kinds.
 type PageViewProperties struct {
 	state         protoimpl.MessageState `protogen:"opaque.v1"`
@@ -908,8 +908,8 @@ const file_common_events_v1_navigation_events_proto_rawDesc = "" +
 	"dead_click\x92\xb5\x18\x01\x01\"n\n" +
 	"\x10ScrollProperties\x12#\n" +
 	"\apercent\x18\x01 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x00R\apercent\x12\"\n" +
-	"\bscroll_y\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\ascrollY:\x11\x82\xb5\x18\x06scroll\x92\xb5\x18\x03\x01\x02\x03B\xcd\x01\n" +
-	"\x14com.common.events.v1B\x15NavigationEventsProtoP\x01Z<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1b\beditionsp\xe8\a"
+	"\bscroll_y\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\ascrollY:\x11\x82\xb5\x18\x06scroll\x92\xb5\x18\x03\x01\x02\x03B\xd5\x01\n" +
+	"\x14com.common.events.v1B\x15NavigationEventsProtoZ<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_events_v1_navigation_events_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_common_events_v1_navigation_events_proto_goTypes = []any{
