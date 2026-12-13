@@ -85,8 +85,9 @@ with protovalidate; unknown kinds map their properties by Go type.
 | `make check`   | `lint`, `test`, `build`                                             |
 | `make ci`      | `protos`, `check-codegen`, then `check` (what CI runs)              |
 
-`Version` in `version.go` is sent with every event as `$sdkVersion`. Bump it together with the
-release tag (`vX.Y.Z`).
+`Version` in `version.go` is sent with every event as `$sdkVersion`, and `sdk-go` as `$lib`.
+Bump it together with the release tag (`vX.Y.Z`); the Release workflow fails a tag that doesn't
+match it.
 
 ## Source layout
 

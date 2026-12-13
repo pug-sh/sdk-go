@@ -75,7 +75,7 @@ func (x PropertySource) Number() protoreflect.EnumNumber {
 // DateTime64(3). INTEGER and FLOAT are kept distinct so future filters can
 // express integer-only constraints (counts, ages, enum-as-int) without
 // re-versioning. Profile properties are stored as JSON; their value_type is
-// derived from the JSON shape (Number → FLOAT, Object/Array/null → OTHER) and
+// derived from the JSON shape (Number to FLOAT, Object/Array/null to OTHER) and
 // loses the integer-vs-float distinction. OTHER is a catch-all for
 // non-primitive types (e.g. JSON objects/arrays in profile properties) that
 // don't map to a specific variant.
@@ -410,10 +410,10 @@ type PropertyKeyMeta_builder struct {
 	Name       *string
 	Count      *uint64
 	LastSeenAt *timestamppb.Timestamp
-	// The value_type observed at the earliest last_seen for this key
-	// (first-touch). Deterministic across calls. When values for the same key
-	// span multiple types (rare drift), this stays pinned to the first-observed
-	// type, matching the funnel/retention breakdown attribution rule.
+	// For an event property, the value_type it was first seen with
+	// (first-touch), matching the funnel/retention breakdown attribution rule,
+	// so it stays put when values for the same key drift across types. For a
+	// profile property, the type last written longest ago.
 	ValueType *PropertyValueType
 }
 
@@ -533,7 +533,7 @@ func (b0 GetFilterSchemaRequest_builder) Build() *GetFilterSchemaRequest {
 	return m0
 }
 
-// GetFilterSchemaResponse mirrors the shared request shape — same reason.
+// GetFilterSchemaResponse mirrors the shared request shape, for the same reason.
 type GetFilterSchemaResponse struct {
 	state                          protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Events              *[]*EventNameMeta      `protobuf:"bytes,1,rep,name=events"`
@@ -645,33 +645,33 @@ var File_common_v1_filter_schema_proto protoreflect.FileDescriptor
 
 const file_common_v1_filter_schema_proto_rawDesc = "" +
 	"\n" +
-	"\x1dcommon/v1/filter_schema.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"w\n" +
+	"\x1dcommon/v1/filter_schema.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"y\n" +
 	"\rEventNameMeta\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x04R\x05count\x12<\n" +
 	"\flast_seen_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"lastSeenAt\"\xb6\x01\n" +
+	"lastSeenAtX\x02\"\xb8\x01\n" +
 	"\x0fPropertyKeyMeta\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x04R\x05count\x12<\n" +
 	"\flast_seen_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastSeenAt\x12;\n" +
 	"\n" +
-	"value_type\x18\x04 \x01(\x0e2\x1c.common.v1.PropertyValueTypeR\tvalueType\"\xa5\x01\n" +
+	"value_type\x18\x04 \x01(\x0e2\x1c.common.v1.PropertyValueTypeR\tvalueTypeX\x02\"\xa7\x01\n" +
 	"\x16GetFilterSchemaRequest\x127\n" +
 	"\n" +
 	"event_kind\x18\x01 \x01(\tB\x18\xbaH\x15r\x132\x11^[a-zA-Z0-9_.-]*$R\teventKind\x12R\n" +
-	"\rallowed_types\x18\x02 \x03(\x0e2\x1c.common.v1.PropertyValueTypeB\x0f\xbaH\f\x92\x01\t\"\a\x82\x01\x04\x10\x01 \x00R\fallowedTypes\"\xb3\x02\n" +
+	"\rallowed_types\x18\x02 \x03(\x0e2\x1c.common.v1.PropertyValueTypeB\x0f\xbaH\f\x92\x01\t\"\a\x82\x01\x04\x10\x01 \x00R\fallowedTypesX\x02\"\xb5\x02\n" +
 	"\x17GetFilterSchemaResponse\x120\n" +
 	"\x06events\x18\x01 \x03(\v2\x18.common.v1.EventNameMetaR\x06events\x12H\n" +
 	"\x12auto_property_keys\x18\x02 \x03(\v2\x1a.common.v1.PropertyKeyMetaR\x10autoPropertyKeys\x12L\n" +
 	"\x14custom_property_keys\x18\x03 \x03(\v2\x1a.common.v1.PropertyKeyMetaR\x12customPropertyKeys\x12N\n" +
-	"\x15profile_property_keys\x18\x04 \x03(\v2\x1a.common.v1.PropertyKeyMetaR\x13profilePropertyKeys*\x84\x01\n" +
+	"\x15profile_property_keys\x18\x04 \x03(\v2\x1a.common.v1.PropertyKeyMetaR\x13profilePropertyKeysX\x02*\x86\x01\n" +
 	"\x0ePropertySource\x12\x1f\n" +
 	"\x1bPROPERTY_SOURCE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PROPERTY_SOURCE_AUTO\x10\x01\x12\x1a\n" +
 	"\x16PROPERTY_SOURCE_CUSTOM\x10\x02\x12\x1b\n" +
-	"\x17PROPERTY_SOURCE_PROFILE\x10\x03*\xfa\x01\n" +
+	"\x17PROPERTY_SOURCE_PROFILE\x10\x030\x02*\xfc\x01\n" +
 	"\x11PropertyValueType\x12#\n" +
 	"\x1fPROPERTY_VALUE_TYPE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aPROPERTY_VALUE_TYPE_STRING\x10\x01\x12\x1f\n" +
@@ -679,9 +679,9 @@ const file_common_v1_filter_schema_proto_rawDesc = "" +
 	"\x19PROPERTY_VALUE_TYPE_FLOAT\x10\x03\x12\x1f\n" +
 	"\x1bPROPERTY_VALUE_TYPE_BOOLEAN\x10\x04\x12 \n" +
 	"\x1cPROPERTY_VALUE_TYPE_DATETIME\x10\x05\x12\x1d\n" +
-	"\x19PROPERTY_VALUE_TYPE_OTHER\x10\x06B\x98\x01\n" +
-	"\rcom.common.v1B\x11FilterSchemaProtoP\x01Z/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
-	"Common::V1b\beditionsp\xe8\a"
+	"\x19PROPERTY_VALUE_TYPE_OTHER\x10\x060\x02B\xa0\x01\n" +
+	"\rcom.common.v1B\x11FilterSchemaProtoZ/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
+	"Common::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_v1_filter_schema_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_common_v1_filter_schema_proto_msgTypes = make([]protoimpl.MessageInfo, 4)

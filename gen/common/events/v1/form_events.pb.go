@@ -288,8 +288,8 @@ const file_common_events_v1_form_events_proto_rawDesc = "" +
 	"\x14FormSubmitProperties\x12\x1f\n" +
 	"\aform_id\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x06formId\x12\x1b\n" +
 	"\tform_name\x18\x02 \x01(\tR\bformName\x12\x16\n" +
-	"\x06action\x18\x03 \x01(\tR\x06action:\x0f\x82\xb5\x18\vform_submitB\xc7\x01\n" +
-	"\x14com.common.events.v1B\x0fFormEventsProtoP\x01Z<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1b\beditionsp\xe8\a"
+	"\x06action\x18\x03 \x01(\tR\x06action:\x0f\x82\xb5\x18\vform_submitB\xcf\x01\n" +
+	"\x14com.common.events.v1B\x0fFormEventsProtoZ<github.com/pug-sh/sdk-go/gen/common/events/v1;commoneventsv1\xa2\x02\x03CEX\xaa\x02\x10Common.Events.V1\xca\x02\x10Common\\Events\\V1\xe2\x02\x1cCommon\\Events\\V1\\GPBMetadata\xea\x02\x12Common::Events::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_events_v1_form_events_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_common_events_v1_form_events_proto_goTypes = []any{

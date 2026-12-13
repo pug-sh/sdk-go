@@ -184,11 +184,11 @@ var File_common_v1_time_proto protoreflect.FileDescriptor
 
 const file_common_v1_time_proto_rawDesc = "" +
 	"\n" +
-	"\x14common/v1/time.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdc\x01\n" +
+	"\x14common/v1/time.proto\x12\tcommon.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xde\x01\n" +
 	"\tTimeRange\x126\n" +
 	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\x04from\x122\n" +
 	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\x02to:c\xbaH`\x1a^\n" +
-	"\x19time_range.from_before_to\x12,time_range.from must be before time_range.to\x1a\x13this.from < this.to*\xf9\x02\n" +
+	"\x19time_range.from_before_to\x12,time_range.from must be before time_range.to\x1a\x13this.from < this.toX\x02*\xff\x02\n" +
 	"\x0fTimeRangePreset\x12!\n" +
 	"\x1dTIME_RANGE_PRESET_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dTIME_RANGE_PRESET_LAST_1_HOUR\x10\x01\x12\"\n" +
@@ -199,9 +199,9 @@ const file_common_v1_time_proto_rawDesc = "" +
 	"\x1eTIME_RANGE_PRESET_LAST_30_DAYS\x10\x06\x12\"\n" +
 	"\x1eTIME_RANGE_PRESET_LAST_90_DAYS\x10\a\x12#\n" +
 	"\x1fTIME_RANGE_PRESET_LAST_180_DAYS\x10\b\x12#\n" +
-	"\x1fTIME_RANGE_PRESET_LAST_365_DAYS\x10\tB\x90\x01\n" +
-	"\rcom.common.v1B\tTimeProtoP\x01Z/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
-	"Common::V1b\beditionsp\xe8\a"
+	"\x1fTIME_RANGE_PRESET_LAST_365_DAYS\x10\t\x1a\x02:\x000\x02B\x98\x01\n" +
+	"\rcom.common.v1B\tTimeProtoZ/github.com/pug-sh/sdk-go/gen/common/v1;commonv1\xa2\x02\x03CXX\xaa\x02\tCommon.V1\xca\x02\tCommon\\V1\xe2\x02\x15Common\\V1\\GPBMetadata\xea\x02\n" +
+	"Common::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_common_v1_time_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_common_v1_time_proto_msgTypes = make([]protoimpl.MessageInfo, 1)

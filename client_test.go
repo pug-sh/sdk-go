@@ -148,7 +148,7 @@ func TestTrackCarriesOptionsThroughToTheEvent(t *testing.T) {
 	}
 	ap := ev.GetAutoProperties()
 	for key, want := range map[string]string{
-		"$lib": "pug-go", "$sdkVersion": Version, "$platform": "server",
+		"$lib": "sdk-go", "$sdkVersion": Version, "$platform": "server",
 		"$continent": "EU", "$country": "DE", "$region": "BE", "$city": "Berlin",
 		"$postalCode": "10115", "$metroCode": "1", "$timezone": "Europe/Berlin",
 	} {
@@ -247,6 +247,47 @@ func TestTrackWellKnownRefusals(t *testing.T) {
 				t.Errorf("sent %v", sent)
 			}
 		})
+	}
+}
+
+func TestEveryEventNamesTheSDKAndItsVersion(t *testing.T) {
+	events := &fakeEvents{}
+	c, l := newTestClient(t, rpcClients{events: events}, Options{})
+	c.Track("user_1", "my.custom")
+	c.Track("user_1", "purchase", Float("amount", 5), String("currency", "USD"))
+	c.TrackWellKnown("user_1", commoneventsv1.PurchaseProperties_builder{Amount: proto.Float64(5), Currency: proto.String("USD")}.Build())
+	_ = c.Flush(t.Context())
+	sent := events.sent()
+	if len(sent) != 3 {
+		t.Fatalf("sent %d events; logs %v", len(sent), l.records)
+	}
+	for i, ev := range sent {
+		if ap := ev.GetAutoProperties(); ap["$lib"].GetStringValue() != "sdk-go" || ap["$sdkVersion"].GetStringValue() != Version {
+			t.Errorf("event %d: auto properties = %v", i, ap)
+		}
+	}
+}
+
+func TestTrackNeverSendsTheAppsLibOrSDKVersion(t *testing.T) {
+	events := &fakeEvents{}
+	c, l := newTestClient(t, rpcClients{events: events}, Options{})
+	purchase := commoneventsv1.PurchaseProperties_builder{Amount: proto.Float64(5), Currency: proto.String("USD")}.Build()
+	for _, key := range []string{"$lib", "$sdkVersion"} {
+		c.Track("user_1", "my.custom", String(key, "app"))
+		c.Track("user_1", "purchase", Float("amount", 5), String("currency", "USD"), Properties{key: "app"})
+		c.TrackWellKnown("user_1", purchase, String(key, "app"))
+	}
+	_ = c.Flush(t.Context())
+	for _, r := range l.at(slog.LevelError) {
+		if v, _ := r.attrs["violations"].(string); !strings.Contains(v, "must not start with '$'") {
+			t.Errorf("log = %v", r)
+		}
+	}
+	if n := len(l.at(slog.LevelError)); n != 6 {
+		t.Errorf("logged %d errors, want 6: %v", n, l.records)
+	}
+	if sent := events.sent(); len(sent) != 0 {
+		t.Errorf("sent %v", sent)
 	}
 }
 

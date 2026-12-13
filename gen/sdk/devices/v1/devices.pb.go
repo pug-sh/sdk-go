@@ -223,9 +223,9 @@ type SubscribeRequest_builder struct {
 
 	DeviceId *string
 	Platform *string
-	// Optional — when provided, links the device to a profile.
+	// Optional. When provided, links the device to a profile.
 	ProfileExternalId *string
-	// Optional — alternative to profile_external_id for linking.
+	// Optional. Alternative to profile_external_id for linking.
 	ProfileId  *string
 	Token      *string
 	Properties *structpb.Struct
@@ -1255,7 +1255,7 @@ var File_sdk_devices_v1_devices_proto protoreflect.FileDescriptor
 
 const file_sdk_devices_v1_devices_proto_rawDesc = "" +
 	"\n" +
-	"\x1csdk/devices/v1/devices.proto\x12\x0esdk.devices.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xc8\x03\n" +
+	"\x1csdk/devices/v1/devices.proto\x12\x0esdk.devices.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xca\x03\n" +
 	"\x10SubscribeRequest\x12'\n" +
 	"\tdevice_id\x18\x01 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18$R\bdeviceId\x127\n" +
@@ -1267,18 +1267,18 @@ const file_sdk_devices_v1_devices_proto_rawDesc = "" +
 	"\n" +
 	"properties\x18\x06 \x01(\v2\x17.google.protobuf.StructR\n" +
 	"properties:\x98\x01\xbaH\x94\x01\x1a\x91\x01\n" +
-	"\x19profile_id_or_external_id\x12;at most one of profile_id or profile_external_id may be set\x1a7this.profile_id == '' || this.profile_external_id == ''\"\x13\n" +
-	"\x11SubscribeResponse\"e\n" +
+	"\x19profile_id_or_external_id\x12;at most one of profile_id or profile_external_id may be set\x1a7this.profile_id == '' || this.profile_external_id == ''X\x02\"\x15\n" +
+	"\x11SubscribeResponseX\x02\"g\n" +
 	"\x13UpdateStatusRequest\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18$R\x02id\x122\n" +
-	"\x06status\x18\x02 \x01(\tB\x1a\xbaH\x17\xc8\x01\x01r\x12R\x06activeR\binactiveR\x06status\"\x16\n" +
-	"\x14UpdateStatusResponse\"N\n" +
+	"\x06status\x18\x02 \x01(\tB\x1a\xbaH\x17\xc8\x01\x01r\x12R\x06activeR\binactiveR\x06statusX\x02\"\x18\n" +
+	"\x14UpdateStatusResponseX\x02\"P\n" +
 	"\x12UpdateTokenRequest\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18$R\x02id\x12\x1c\n" +
-	"\x05token\x18\x02 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x05token\"\x15\n" +
-	"\x13UpdateTokenResponse\"\xd4\x02\n" +
+	"\x05token\x18\x02 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x05tokenX\x02\"\x17\n" +
+	"\x13UpdateTokenResponseX\x02\"\xd6\x02\n" +
 	"\x16DeviceOperationMessage\x12'\n" +
 	"\tdevice_id\x18\x01 \x01(\tB\n" +
 	"\xbaH\a\xc8\x01\x01r\x02\x18$R\bdeviceId\x12%\n" +
@@ -1288,7 +1288,7 @@ const file_sdk_devices_v1_devices_proto_rawDesc = "" +
 	" \x01(\v2 .sdk.devices.v1.SubscribePayloadH\x00R\tsubscribe\x12J\n" +
 	"\rupdate_status\x18\v \x01(\v2#.sdk.devices.v1.UpdateStatusPayloadH\x00R\fupdateStatus\x12G\n" +
 	"\fupdate_token\x18\f \x01(\v2\".sdk.devices.v1.UpdateTokenPayloadH\x00R\vupdateTokenB\x13\n" +
-	"\x11operation_payload\"\xf1\x01\n" +
+	"\x11operation_payloadX\x02\"\xf3\x01\n" +
 	"\x10SubscribePayload\x127\n" +
 	"\bplatform\x18\x01 \x01(\tB\x1b\xbaH\x18\xc8\x01\x01r\x13R\aandroidR\x03iosR\x03webR\bplatform\x12.\n" +
 	"\x13profile_external_id\x18\x02 \x01(\tR\x11profileExternalId\x12\x1d\n" +
@@ -1297,16 +1297,16 @@ const file_sdk_devices_v1_devices_proto_rawDesc = "" +
 	"\x05token\x18\x04 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x05token\x127\n" +
 	"\n" +
 	"properties\x18\x05 \x01(\v2\x17.google.protobuf.StructR\n" +
-	"properties\"I\n" +
+	"propertiesX\x02\"K\n" +
 	"\x13UpdateStatusPayload\x122\n" +
-	"\x06status\x18\x01 \x01(\tB\x1a\xbaH\x17\xc8\x01\x01r\x12R\x06activeR\binactiveR\x06status\"2\n" +
+	"\x06status\x18\x01 \x01(\tB\x1a\xbaH\x17\xc8\x01\x01r\x12R\x06activeR\binactiveR\x06statusX\x02\"4\n" +
 	"\x12UpdateTokenPayload\x12\x1c\n" +
-	"\x05token\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x05token2\x9b\x02\n" +
+	"\x05token\x18\x01 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x05tokenX\x022\x9b\x02\n" +
 	"\x0eDevicesService\x12R\n" +
 	"\tSubscribe\x12 .sdk.devices.v1.SubscribeRequest\x1a!.sdk.devices.v1.SubscribeResponse\"\x00\x12[\n" +
 	"\fUpdateStatus\x12#.sdk.devices.v1.UpdateStatusRequest\x1a$.sdk.devices.v1.UpdateStatusResponse\"\x00\x12X\n" +
-	"\vUpdateToken\x12\".sdk.devices.v1.UpdateTokenRequest\x1a#.sdk.devices.v1.UpdateTokenResponse\"\x00B\xb3\x01\n" +
-	"\x12com.sdk.devices.v1B\fDevicesProtoP\x01Z5github.com/pug-sh/sdk-go/gen/sdk/devices/v1;devicesv1\xa2\x02\x03SDX\xaa\x02\x0eSdk.Devices.V1\xca\x02\x0eSdk\\Devices\\V1\xe2\x02\x1aSdk\\Devices\\V1\\GPBMetadata\xea\x02\x10Sdk::Devices::V1b\beditionsp\xe8\a"
+	"\vUpdateToken\x12\".sdk.devices.v1.UpdateTokenRequest\x1a#.sdk.devices.v1.UpdateTokenResponse\"\x00B\xbb\x01\n" +
+	"\x12com.sdk.devices.v1B\fDevicesProtoZ5github.com/pug-sh/sdk-go/gen/sdk/devices/v1;devicesv1\xa2\x02\x03SDX\xaa\x02\x0eSdk.Devices.V1\xca\x02\x0eSdk\\Devices\\V1\xe2\x02\x1aSdk\\Devices\\V1\\GPBMetadata\xea\x02\x10Sdk::Devices::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
 var file_sdk_devices_v1_devices_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_sdk_devices_v1_devices_proto_goTypes = []any{
