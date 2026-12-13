@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	libName  = "pug-go"
+	libName  = "sdk-go"
 	platform = "server"
 
 	// PropertyValue.string_value is capped at 1024 code points. A UTF-8 byte count is always

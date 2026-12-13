@@ -104,7 +104,7 @@ func TestEventCarriesSDKAutoProperties(t *testing.T) {
 	if got := keys(ap); !slices.Equal(got, []string{"$lib", "$platform", "$sdkVersion"}) {
 		t.Fatalf("auto properties = %v", got)
 	}
-	if strOf(t, ap["$lib"]) != "pug-go" || strOf(t, ap["$platform"]) != "server" || strOf(t, ap["$sdkVersion"]) != testVersion {
+	if strOf(t, ap["$lib"]) != "sdk-go" || strOf(t, ap["$platform"]) != "server" || strOf(t, ap["$sdkVersion"]) != testVersion {
 		t.Errorf("auto properties = %v", ap)
 	}
 }

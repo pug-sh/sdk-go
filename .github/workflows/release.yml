@@ -1,0 +1,23 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version matches the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check Version in version.go
+        run: |
+          version=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' version.go)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error file=version.go::Version is \"$version\", but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
