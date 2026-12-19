@@ -46,6 +46,7 @@ type pugServer struct {
 	listErr    error
 	statsDelay time.Duration
 	lastGet    *profilesv1.GetByExternalIdRequest
+	lastList   *profilesv1.ListRequest
 	// legacy serves only Identify, as a server from before BatchIdentify does, so a
 	// BatchIdentify call gets a real 404.
 	legacy bool
@@ -130,6 +131,7 @@ func (s *pugServer) Delete(context.Context, *connect.Request[profilesv1.DeleteRe
 func (s *pugServer) List(_ context.Context, req *connect.Request[profilesv1.ListRequest], stream *connect.ServerStream[profilesv1.ListResponse]) error {
 	s.saw(req.Header())
 	s.mu.Lock()
+	s.lastList = req.Msg
 	pages, listErr := s.listPages, s.listErr
 	s.mu.Unlock()
 	for _, page := range pages {
@@ -382,6 +384,22 @@ func TestE2EListPaginates(t *testing.T) {
 	got, err = profileIDs(t, c.Profiles.List(t.Context(), &profilesv1.ListRequest{}), 1)
 	if err != nil || len(got) != 1 {
 		t.Errorf("List with early break = %v, %v", got, err)
+	}
+}
+
+func TestE2EListReadsEveryPageDespitePageSize(t *testing.T) {
+	srv := &pugServer{listPages: [][]*profilesv1.Profile{page("p1"), page("p2")}}
+	c, _ := startServer(t, srv, Options{})
+	req := profilesv1.ListRequest_builder{IncludeBots: proto.Bool(true), PageSize: proto.Int32(1), PageToken: proto.String("t")}.Build()
+	got, err := profileIDs(t, c.Profiles.List(t.Context(), req), 0)
+	if err != nil || len(got) != 2 {
+		t.Errorf("List = %v, %v", got, err)
+	}
+	if srv.lastList.HasPageSize() || srv.lastList.HasPageToken() || !srv.lastList.GetIncludeBots() {
+		t.Errorf("sent ListRequest = %v", srv.lastList)
+	}
+	if req.GetPageSize() != 1 || req.GetPageToken() != "t" {
+		t.Errorf("caller's request was modified: %v", req)
 	}
 }
 
