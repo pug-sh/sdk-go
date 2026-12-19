@@ -39,8 +39,9 @@ func (p *ProfilesClient) Delete(ctx context.Context, id string) (*profilesv1.Del
 }
 
 // List iterates over every profile matching req, fetching pages as it goes; a nil req lists
-// every profile. req's page_size and page_token are ignored. An error ends the iteration. The whole iteration runs under one request, so
-// without a deadline on ctx it is bounded by [Options.Timeout].
+// every profile. req's page_size and page_token are ignored. An error ends the iteration. The
+// whole iteration runs under one request, so without a deadline on ctx it is bounded by
+// [Options.Timeout].
 func (p *ProfilesClient) List(ctx context.Context, req *profilesv1.ListRequest) iter.Seq2[*profilesv1.Profile, error] {
 	return func(yield func(*profilesv1.Profile, error) bool) {
 		ctx, cancel := p.c.withTimeout(ctx)
