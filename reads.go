@@ -48,10 +48,10 @@ func (p *ProfilesClient) List(ctx context.Context, req *profilesv1.ListRequest) 
 		defer cancel()
 		// page_size would end the stream after one page without handing back its
 		// next_page_token, so List always streams every page, as sdk-node does.
-		req = proto.CloneOf(orEmpty(req))
-		req.ClearPageSize()
-		req.ClearPageToken()
-		stream, err := p.c.rpc.profiles.List(ctx, connect.NewRequest(req))
+		all := proto.CloneOf(orEmpty(req))
+		all.ClearPageSize()
+		all.ClearPageToken()
+		stream, err := p.c.rpc.profiles.List(ctx, connect.NewRequest(all))
 		if err != nil {
 			yield(nil, toError(err))
 			return
