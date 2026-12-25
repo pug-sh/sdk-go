@@ -170,7 +170,7 @@ func newClient(rpc rpcClients, opts Options, sessionID string) *Client {
 	return c
 }
 
-// Kind is an event's kind, such as "order.completed". An untyped string constant converts to
+// Kind is an event's kind, such as "tour_booked". An untyped string constant converts to
 // it implicitly; a string variable needs Kind(s), so a distinct ID passed where the kind
 // belongs fails to compile.
 type Kind string
