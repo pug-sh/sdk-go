@@ -23,7 +23,7 @@ func Example() {
 	}
 	ctx := context.Background()
 
-	client.Track("user_42", "order.completed", pug.Float("amount", 49.0), pug.String("currency", "USD"))
+	client.Track("user_42", "tour_booked", pug.Float("amount", 49.0), pug.String("currency", "USD"))
 	client.TrackWellKnown("user_42",
 		commoneventsv1.FeatureUsedProperties_builder{FeatureId: proto.String("export")}.Build())
 	client.Identify("user_42", pug.Email("ada@example.com"), pug.String("plan", "pro"))

@@ -39,7 +39,7 @@ ctx := context.Background()
 
 // Track an event. distinctID (who the event is for) comes first: a server has no ambient user.
 // Properties are typed fields, in the same list as the options.
-client.Track("user_42", "order.completed", pug.Float("amount", 49.0), pug.String("currency", "USD"))
+client.Track("user_42", "tour_booked", pug.Float("amount", 49.0), pug.String("currency", "USD"))
 
 // Well-known events get their properties validated against the event's schema...
 client.Track("user_42", "feature_used", pug.String("featureId", "export"))
