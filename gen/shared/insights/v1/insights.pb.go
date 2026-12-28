@@ -32,13 +32,20 @@ const (
 	InsightType_INSIGHT_TYPE_TRENDS       InsightType = 1
 	InsightType_INSIGHT_TYPE_SEGMENTATION InsightType = 2
 	InsightType_INSIGHT_TYPE_FUNNEL       InsightType = 3
-	InsightType_INSIGHT_TYPE_RETENTION    InsightType = 4
-	InsightType_INSIGHT_TYPE_USER_FLOW    InsightType = 5
-	InsightType_INSIGHT_TYPE_TOP_K        InsightType = 6
-	InsightType_INSIGHT_TYPE_MAP          InsightType = 7
+	// What people do after they join, by the bucket they joined in. events[0] is what they
+	// join with, such as a sign-up, and events[1] what to look for from then on.
+	// retention_measure says what about it: how many came back, or what they have done since,
+	// such as what they have paid (lifetime value, LTV).
+	InsightType_INSIGHT_TYPE_RETENTION InsightType = 4
+	InsightType_INSIGHT_TYPE_USER_FLOW InsightType = 5
+	InsightType_INSIGHT_TYPE_TOP_K     InsightType = 6
+	InsightType_INSIGHT_TYPE_MAP       InsightType = 7
 	// Several session metrics at once, over time_range and optionally an earlier
 	// period. Set spec.session.metrics; the answer is session_stats.
 	InsightType_INSIGHT_TYPE_SESSION_STATS InsightType = 8
+	// A count over at most 25 hours, and what is usual for the project over the same
+	// clock times. The answer is usual_range.
+	InsightType_INSIGHT_TYPE_USUAL_RANGE InsightType = 9
 )
 
 // Enum value maps for InsightType.
@@ -53,6 +60,7 @@ var (
 		6: "INSIGHT_TYPE_TOP_K",
 		7: "INSIGHT_TYPE_MAP",
 		8: "INSIGHT_TYPE_SESSION_STATS",
+		9: "INSIGHT_TYPE_USUAL_RANGE",
 	}
 	InsightType_value = map[string]int32{
 		"INSIGHT_TYPE_UNSPECIFIED":   0,
@@ -64,6 +72,7 @@ var (
 		"INSIGHT_TYPE_TOP_K":         6,
 		"INSIGHT_TYPE_MAP":           7,
 		"INSIGHT_TYPE_SESSION_STATS": 8,
+		"INSIGHT_TYPE_USUAL_RANGE":   9,
 	}
 )
 
@@ -205,6 +214,133 @@ func (x AggregationType) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
+// RetentionMeasure is what retention says about a cohort. CAME_BACK looks at each bucket on
+// its own. The others count what people do from the moment they join until now, and have a
+// value for each bucket up to 48 hours, 90 days, 52 weeks or 24 months after the one they
+// joined in, by the granularity. retention_rolling_days and retention_day_ranges change what a
+// value is about, and make CAME_BACK count until now too.
+type RetentionMeasure int32
+
+const (
+	// Means CAME_BACK.
+	RetentionMeasure_RETENTION_MEASURE_UNSPECIFIED RetentionMeasure = 0
+	// The percentage of the cohort that did events[1] in a bucket of time_range, or events[0]
+	// again when there is no events[1].
+	RetentionMeasure_RETENTION_MEASURE_CAME_BACK RetentionMeasure = 1
+	// The sum of the aggregation_property of events[1] per person with SUM, how often per
+	// person with TOTAL, or the percentage who have done it with UNIQUE_USERS. People who did
+	// nothing count too, so it compares cohorts of different sizes.
+	RetentionMeasure_RETENTION_MEASURE_PER_PERSON RetentionMeasure = 2
+	// The sum, the number of events or the number of people: how much there was.
+	RetentionMeasure_RETENTION_MEASURE_TOTAL RetentionMeasure = 3
+	// The sum as a percentage of what retention_spend says was spent to get these people: return
+	// on ad spend (ROAS). Both have the same bucket and breakdown values, and where nothing was
+	// spent there are no values.
+	RetentionMeasure_RETENTION_MEASURE_RETURN_ON_SPEND RetentionMeasure = 4
+	// As PER_PERSON with SUM or TOTAL, over the people who have done events[1] by then: what
+	// somebody who pays has paid so far. An event without an amount to add makes nobody one of
+	// them.
+	RetentionMeasure_RETENTION_MEASURE_PER_CONVERTED_PERSON RetentionMeasure = 5
+	// The percentage that did events[1], or events[0] again when there is no events[1], in the
+	// n-th bucket after their own or in any later one, also in one that isn't over. Older cohorts
+	// have had longer to come back.
+	RetentionMeasure_RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER RetentionMeasure = 6
+)
+
+// Enum value maps for RetentionMeasure.
+var (
+	RetentionMeasure_name = map[int32]string{
+		0: "RETENTION_MEASURE_UNSPECIFIED",
+		1: "RETENTION_MEASURE_CAME_BACK",
+		2: "RETENTION_MEASURE_PER_PERSON",
+		3: "RETENTION_MEASURE_TOTAL",
+		4: "RETENTION_MEASURE_RETURN_ON_SPEND",
+		5: "RETENTION_MEASURE_PER_CONVERTED_PERSON",
+		6: "RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER",
+	}
+	RetentionMeasure_value = map[string]int32{
+		"RETENTION_MEASURE_UNSPECIFIED":           0,
+		"RETENTION_MEASURE_CAME_BACK":             1,
+		"RETENTION_MEASURE_PER_PERSON":            2,
+		"RETENTION_MEASURE_TOTAL":                 3,
+		"RETENTION_MEASURE_RETURN_ON_SPEND":       4,
+		"RETENTION_MEASURE_PER_CONVERTED_PERSON":  5,
+		"RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER": 6,
+	}
+)
+
+func (x RetentionMeasure) Enum() *RetentionMeasure {
+	p := new(RetentionMeasure)
+	*p = x
+	return p
+}
+
+func (x RetentionMeasure) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RetentionMeasure) Descriptor() protoreflect.EnumDescriptor {
+	return file_shared_insights_v1_insights_proto_enumTypes[3].Descriptor()
+}
+
+func (RetentionMeasure) Type() protoreflect.EnumType {
+	return &file_shared_insights_v1_insights_proto_enumTypes[3]
+}
+
+func (x RetentionMeasure) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// RetentionJoin is who joins a cohort of retention.
+type RetentionJoin int32
+
+const (
+	// Means FIRST_IN_RANGE.
+	RetentionJoin_RETENTION_JOIN_UNSPECIFIED RetentionJoin = 0
+	// Everybody who did events[0] in time_range, by the first one in it, also if they had done it
+	// before. For an event people do once, such as a sign-up.
+	RetentionJoin_RETENTION_JOIN_FIRST_IN_RANGE RetentionJoin = 1
+	// Only people who had never done events[0] before time_range, as far back as pug keeps
+	// events. Somebody whose first one filter_groups leave out doesn't join by a later one.
+	RetentionJoin_RETENTION_JOIN_FIRST_EVER RetentionJoin = 2
+)
+
+// Enum value maps for RetentionJoin.
+var (
+	RetentionJoin_name = map[int32]string{
+		0: "RETENTION_JOIN_UNSPECIFIED",
+		1: "RETENTION_JOIN_FIRST_IN_RANGE",
+		2: "RETENTION_JOIN_FIRST_EVER",
+	}
+	RetentionJoin_value = map[string]int32{
+		"RETENTION_JOIN_UNSPECIFIED":    0,
+		"RETENTION_JOIN_FIRST_IN_RANGE": 1,
+		"RETENTION_JOIN_FIRST_EVER":     2,
+	}
+)
+
+func (x RetentionJoin) Enum() *RetentionJoin {
+	p := new(RetentionJoin)
+	*p = x
+	return p
+}
+
+func (x RetentionJoin) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RetentionJoin) Descriptor() protoreflect.EnumDescriptor {
+	return file_shared_insights_v1_insights_proto_enumTypes[4].Descriptor()
+}
+
+func (RetentionJoin) Type() protoreflect.EnumType {
+	return &file_shared_insights_v1_insights_proto_enumTypes[4]
+}
+
+func (x RetentionJoin) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type SessionMetric int32
 
 const (
@@ -262,11 +398,11 @@ func (x SessionMetric) String() string {
 }
 
 func (SessionMetric) Descriptor() protoreflect.EnumDescriptor {
-	return file_shared_insights_v1_insights_proto_enumTypes[3].Descriptor()
+	return file_shared_insights_v1_insights_proto_enumTypes[5].Descriptor()
 }
 
 func (SessionMetric) Type() protoreflect.EnumType {
-	return &file_shared_insights_v1_insights_proto_enumTypes[3]
+	return &file_shared_insights_v1_insights_proto_enumTypes[5]
 }
 
 func (x SessionMetric) Number() protoreflect.EnumNumber {
@@ -307,11 +443,11 @@ func (x UserFlowQuery_NodeKind) String() string {
 }
 
 func (UserFlowQuery_NodeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_shared_insights_v1_insights_proto_enumTypes[4].Descriptor()
+	return file_shared_insights_v1_insights_proto_enumTypes[6].Descriptor()
 }
 
 func (UserFlowQuery_NodeKind) Type() protoreflect.EnumType {
-	return &file_shared_insights_v1_insights_proto_enumTypes[4]
+	return &file_shared_insights_v1_insights_proto_enumTypes[6]
 }
 
 func (x UserFlowQuery_NodeKind) Number() protoreflect.EnumNumber {
@@ -351,11 +487,11 @@ func (x UserFlowQuery_GroupBy) String() string {
 }
 
 func (UserFlowQuery_GroupBy) Descriptor() protoreflect.EnumDescriptor {
-	return file_shared_insights_v1_insights_proto_enumTypes[5].Descriptor()
+	return file_shared_insights_v1_insights_proto_enumTypes[7].Descriptor()
 }
 
 func (UserFlowQuery_GroupBy) Type() protoreflect.EnumType {
-	return &file_shared_insights_v1_insights_proto_enumTypes[5]
+	return &file_shared_insights_v1_insights_proto_enumTypes[7]
 }
 
 func (x UserFlowQuery_GroupBy) Number() protoreflect.EnumNumber {
@@ -403,11 +539,11 @@ func (x TopKQuery_Dimension) String() string {
 }
 
 func (TopKQuery_Dimension) Descriptor() protoreflect.EnumDescriptor {
-	return file_shared_insights_v1_insights_proto_enumTypes[6].Descriptor()
+	return file_shared_insights_v1_insights_proto_enumTypes[8].Descriptor()
 }
 
 func (TopKQuery_Dimension) Type() protoreflect.EnumType {
-	return &file_shared_insights_v1_insights_proto_enumTypes[6]
+	return &file_shared_insights_v1_insights_proto_enumTypes[8]
 }
 
 func (x TopKQuery_Dimension) Number() protoreflect.EnumNumber {
@@ -431,6 +567,11 @@ type InsightQuerySpec struct {
 	xxx_hidden_Map                  *MapQuery              `protobuf:"bytes,13,opt,name=map"`
 	xxx_hidden_IncludeBots          bool                   `protobuf:"varint,14,opt,name=include_bots,json=includeBots"`
 	xxx_hidden_Formulas             *[]*Formula            `protobuf:"bytes,15,rep,name=formulas"`
+	xxx_hidden_RetentionMeasure     RetentionMeasure       `protobuf:"varint,16,opt,name=retention_measure,json=retentionMeasure,enum=shared.insights.v1.RetentionMeasure"`
+	xxx_hidden_RetentionSpend       *RetentionSpend        `protobuf:"bytes,17,opt,name=retention_spend,json=retentionSpend"`
+	xxx_hidden_RetentionJoin        RetentionJoin          `protobuf:"varint,18,opt,name=retention_join,json=retentionJoin,enum=shared.insights.v1.RetentionJoin"`
+	xxx_hidden_RetentionRollingDays bool                   `protobuf:"varint,19,opt,name=retention_rolling_days,json=retentionRollingDays"`
+	xxx_hidden_RetentionDayRanges   *[]*RetentionDayRange  `protobuf:"bytes,20,rep,name=retention_day_ranges,json=retentionDayRanges"`
 	XXX_raceDetectHookData          protoimpl.RaceDetectHookData
 	XXX_presence                    [1]uint32
 	unknownFields                   protoimpl.UnknownFields
@@ -579,9 +720,50 @@ func (x *InsightQuerySpec) GetFormulas() []*Formula {
 	return nil
 }
 
+func (x *InsightQuerySpec) GetRetentionMeasure() RetentionMeasure {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 15) {
+			return x.xxx_hidden_RetentionMeasure
+		}
+	}
+	return RetentionMeasure_RETENTION_MEASURE_UNSPECIFIED
+}
+
+func (x *InsightQuerySpec) GetRetentionSpend() *RetentionSpend {
+	if x != nil {
+		return x.xxx_hidden_RetentionSpend
+	}
+	return nil
+}
+
+func (x *InsightQuerySpec) GetRetentionJoin() RetentionJoin {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 17) {
+			return x.xxx_hidden_RetentionJoin
+		}
+	}
+	return RetentionJoin_RETENTION_JOIN_UNSPECIFIED
+}
+
+func (x *InsightQuerySpec) GetRetentionRollingDays() bool {
+	if x != nil {
+		return x.xxx_hidden_RetentionRollingDays
+	}
+	return false
+}
+
+func (x *InsightQuerySpec) GetRetentionDayRanges() []*RetentionDayRange {
+	if x != nil {
+		if x.xxx_hidden_RetentionDayRanges != nil {
+			return *x.xxx_hidden_RetentionDayRanges
+		}
+	}
+	return nil
+}
+
 func (x *InsightQuerySpec) SetInsightType(v InsightType) {
 	x.xxx_hidden_InsightType = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 20)
 }
 
 func (x *InsightQuerySpec) SetEvents(v []*EventQuery) {
@@ -594,7 +776,7 @@ func (x *InsightQuerySpec) SetBreakdowns(v []*Breakdown) {
 
 func (x *InsightQuerySpec) SetBreakdownLimit(v int32) {
 	x.xxx_hidden_BreakdownLimit = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 20)
 }
 
 func (x *InsightQuerySpec) SetFilterGroups(v []*FilterGroup) {
@@ -603,7 +785,7 @@ func (x *InsightQuerySpec) SetFilterGroups(v []*FilterGroup) {
 
 func (x *InsightQuerySpec) SetFilterGroupsOperator(v v1.LogicalOperator) {
 	x.xxx_hidden_FilterGroupsOperator = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 20)
 }
 
 func (x *InsightQuerySpec) SetConversionWindow(v *durationpb.Duration) {
@@ -612,7 +794,7 @@ func (x *InsightQuerySpec) SetConversionWindow(v *durationpb.Duration) {
 
 func (x *InsightQuerySpec) SetIncludeStepTiming(v bool) {
 	x.xxx_hidden_IncludeStepTiming = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 20)
 }
 
 func (x *InsightQuerySpec) SetSession(v *SessionQuery) {
@@ -629,7 +811,7 @@ func (x *InsightQuerySpec) SetTopK(v *TopKQuery) {
 
 func (x *InsightQuerySpec) SetIncludeCookieless(v bool) {
 	x.xxx_hidden_IncludeCookieless = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 20)
 }
 
 func (x *InsightQuerySpec) SetMap(v *MapQuery) {
@@ -638,11 +820,34 @@ func (x *InsightQuerySpec) SetMap(v *MapQuery) {
 
 func (x *InsightQuerySpec) SetIncludeBots(v bool) {
 	x.xxx_hidden_IncludeBots = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 20)
 }
 
 func (x *InsightQuerySpec) SetFormulas(v []*Formula) {
 	x.xxx_hidden_Formulas = &v
+}
+
+func (x *InsightQuerySpec) SetRetentionMeasure(v RetentionMeasure) {
+	x.xxx_hidden_RetentionMeasure = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 20)
+}
+
+func (x *InsightQuerySpec) SetRetentionSpend(v *RetentionSpend) {
+	x.xxx_hidden_RetentionSpend = v
+}
+
+func (x *InsightQuerySpec) SetRetentionJoin(v RetentionJoin) {
+	x.xxx_hidden_RetentionJoin = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 20)
+}
+
+func (x *InsightQuerySpec) SetRetentionRollingDays(v bool) {
+	x.xxx_hidden_RetentionRollingDays = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 20)
+}
+
+func (x *InsightQuerySpec) SetRetentionDayRanges(v []*RetentionDayRange) {
+	x.xxx_hidden_RetentionDayRanges = &v
 }
 
 func (x *InsightQuerySpec) HasInsightType() bool {
@@ -722,6 +927,34 @@ func (x *InsightQuerySpec) HasIncludeBots() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
 }
 
+func (x *InsightQuerySpec) HasRetentionMeasure() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
+}
+
+func (x *InsightQuerySpec) HasRetentionSpend() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_RetentionSpend != nil
+}
+
+func (x *InsightQuerySpec) HasRetentionJoin() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 17)
+}
+
+func (x *InsightQuerySpec) HasRetentionRollingDays() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 18)
+}
+
 func (x *InsightQuerySpec) ClearInsightType() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_InsightType = InsightType_INSIGHT_TYPE_UNSPECIFIED
@@ -772,6 +1005,25 @@ func (x *InsightQuerySpec) ClearIncludeBots() {
 	x.xxx_hidden_IncludeBots = false
 }
 
+func (x *InsightQuerySpec) ClearRetentionMeasure() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	x.xxx_hidden_RetentionMeasure = RetentionMeasure_RETENTION_MEASURE_UNSPECIFIED
+}
+
+func (x *InsightQuerySpec) ClearRetentionSpend() {
+	x.xxx_hidden_RetentionSpend = nil
+}
+
+func (x *InsightQuerySpec) ClearRetentionJoin() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 17)
+	x.xxx_hidden_RetentionJoin = RetentionJoin_RETENTION_JOIN_UNSPECIFIED
+}
+
+func (x *InsightQuerySpec) ClearRetentionRollingDays() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 18)
+	x.xxx_hidden_RetentionRollingDays = false
+}
+
 type InsightQuerySpec_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -788,6 +1040,7 @@ type InsightQuerySpec_builder struct {
 	// Optional grouped filters for top-level conditions.
 	// Each group combines its filters via group.operator.
 	// Groups are combined via filter_groups_operator.
+	// Retention that adds up (see RetentionMeasure) applies them to events[0] only.
 	FilterGroups         []*FilterGroup
 	FilterGroupsOperator *v1.LogicalOperator
 	// Funnel conversion window. Only used for INSIGHT_TYPE_FUNNEL.
@@ -803,8 +1056,9 @@ type InsightQuerySpec_builder struct {
 	IncludeStepTiming *bool
 	// Session-level metrics. When present, events must be empty and insight_type
 	// decides the response shape: TRENDS returns a time series, SEGMENTATION a
-	// scalar, SESSION_STATS one entry per metric. Only TRENDS takes breakdowns, and
-	// ENTRY and EXIT need exactly one. Each session is measured over its full set of
+	// scalar, SESSION_STATS one entry per metric, USUAL_RANGE a count and what is
+	// usual for it. Only TRENDS takes breakdowns, and ENTRY and EXIT need exactly
+	// one. Each session is measured over its full set of
 	// (scoped) events and attributed to its start instant: the time window selects
 	// sessions by start time, it does not clip a session's events.
 	Session *SessionQuery
@@ -816,7 +1070,7 @@ type InsightQuerySpec_builder struct {
 	// daily, so one returning human counts as a new user every day. By default
 	// they are EXCLUDED from user-counting metrics (UNIQUE_USERS and
 	// PER_USER_AVG, numerator and denominator alike, wherever those metrics
-	// appear: trends, segmentation, top K) and from person-based insights
+	// appear: trends, segmentation, usual range, top K) and from person-based insights
 	// (funnel, retention, user flow, and USER-dimension top K; these resolve
 	// people rather than events, so they exclude regardless of which metric is
 	// selected). Set true to include them. Event totals, numeric aggregations,
@@ -835,6 +1089,21 @@ type InsightQuerySpec_builder struct {
 	// breakdown value. Query ignores them and hidden: it returns every event's
 	// series, not a formula's result.
 	Formulas []*Formula
+	// What retention says about each cohort. Only used for INSIGHT_TYPE_RETENTION.
+	RetentionMeasure *RetentionMeasure
+	// What was spent to get people to join. Only with RETENTION_MEASURE_RETURN_ON_SPEND.
+	RetentionSpend *RetentionSpend
+	// Who joins a cohort. Only used for INSIGHT_TYPE_RETENTION.
+	RetentionJoin *RetentionJoin
+	// Counts 24-hour days from the moment each person joined, up to day 90: day 0 is their first
+	// 24 hours. Needs GRANULARITY_DAY, which cohorts go by, unless there are
+	// retention_day_ranges. With either of the two, CAME_BACK counts as the other measures do
+	// and has values. Only used for INSIGHT_TYPE_RETENTION.
+	RetentionRollingDays *bool
+	// Asks for one value per range, for what people did on those days alone, instead of one per
+	// bucket. Needs GRANULARITY_DAY, GRANULARITY_WEEK or GRANULARITY_MONTH, and doesn't go with
+	// CAME_BACK_ON_OR_AFTER. Only used for INSIGHT_TYPE_RETENTION.
+	RetentionDayRanges []*RetentionDayRange
 }
 
 func (b0 InsightQuerySpec_builder) Build() *InsightQuerySpec {
@@ -842,38 +1111,52 @@ func (b0 InsightQuerySpec_builder) Build() *InsightQuerySpec {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.InsightType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 20)
 		x.xxx_hidden_InsightType = *b.InsightType
 	}
 	x.xxx_hidden_Events = &b.Events
 	x.xxx_hidden_Breakdowns = &b.Breakdowns
 	if b.BreakdownLimit != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 20)
 		x.xxx_hidden_BreakdownLimit = *b.BreakdownLimit
 	}
 	x.xxx_hidden_FilterGroups = &b.FilterGroups
 	if b.FilterGroupsOperator != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 20)
 		x.xxx_hidden_FilterGroupsOperator = *b.FilterGroupsOperator
 	}
 	x.xxx_hidden_ConversionWindow = b.ConversionWindow
 	if b.IncludeStepTiming != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 20)
 		x.xxx_hidden_IncludeStepTiming = *b.IncludeStepTiming
 	}
 	x.xxx_hidden_Session = b.Session
 	x.xxx_hidden_UserFlow = b.UserFlow
 	x.xxx_hidden_TopK = b.TopK
 	if b.IncludeCookieless != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 20)
 		x.xxx_hidden_IncludeCookieless = *b.IncludeCookieless
 	}
 	x.xxx_hidden_Map = b.Map
 	if b.IncludeBots != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 20)
 		x.xxx_hidden_IncludeBots = *b.IncludeBots
 	}
 	x.xxx_hidden_Formulas = &b.Formulas
+	if b.RetentionMeasure != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 20)
+		x.xxx_hidden_RetentionMeasure = *b.RetentionMeasure
+	}
+	x.xxx_hidden_RetentionSpend = b.RetentionSpend
+	if b.RetentionJoin != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 20)
+		x.xxx_hidden_RetentionJoin = *b.RetentionJoin
+	}
+	if b.RetentionRollingDays != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 20)
+		x.xxx_hidden_RetentionRollingDays = *b.RetentionRollingDays
+	}
+	x.xxx_hidden_RetentionDayRanges = &b.RetentionDayRanges
 	return m0
 }
 
@@ -1209,6 +1492,15 @@ func (x *QueryResponse) GetSessionStats() *SessionStatsResult {
 	return nil
 }
 
+func (x *QueryResponse) GetUsualRange() *UsualRangeResult {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Result.(*queryResponse_UsualRange); ok {
+			return x.UsualRange
+		}
+	}
+	return nil
+}
+
 func (x *QueryResponse) GetComputedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.xxx_hidden_ComputedAt
@@ -1270,6 +1562,14 @@ func (x *QueryResponse) SetSessionStats(v *SessionStatsResult) {
 		return
 	}
 	x.xxx_hidden_Result = &queryResponse_SessionStats{v}
+}
+
+func (x *QueryResponse) SetUsualRange(v *UsualRangeResult) {
+	if v == nil {
+		x.xxx_hidden_Result = nil
+		return
+	}
+	x.xxx_hidden_Result = &queryResponse_UsualRange{v}
 }
 
 func (x *QueryResponse) SetComputedAt(v *timestamppb.Timestamp) {
@@ -1339,6 +1639,14 @@ func (x *QueryResponse) HasSessionStats() bool {
 	return ok
 }
 
+func (x *QueryResponse) HasUsualRange() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Result.(*queryResponse_UsualRange)
+	return ok
+}
+
 func (x *QueryResponse) HasComputedAt() bool {
 	if x == nil {
 		return false
@@ -1392,6 +1700,12 @@ func (x *QueryResponse) ClearSessionStats() {
 	}
 }
 
+func (x *QueryResponse) ClearUsualRange() {
+	if _, ok := x.xxx_hidden_Result.(*queryResponse_UsualRange); ok {
+		x.xxx_hidden_Result = nil
+	}
+}
+
 func (x *QueryResponse) ClearComputedAt() {
 	x.xxx_hidden_ComputedAt = nil
 }
@@ -1404,6 +1718,7 @@ const QueryResponse_Retention_case case_QueryResponse_Result = 5
 const QueryResponse_UserFlow_case case_QueryResponse_Result = 6
 const QueryResponse_TopK_case case_QueryResponse_Result = 7
 const QueryResponse_SessionStats_case case_QueryResponse_Result = 8
+const QueryResponse_UsualRange_case case_QueryResponse_Result = 10
 
 func (x *QueryResponse) WhichResult() case_QueryResponse_Result {
 	if x == nil {
@@ -1424,6 +1739,8 @@ func (x *QueryResponse) WhichResult() case_QueryResponse_Result {
 		return QueryResponse_TopK_case
 	case *queryResponse_SessionStats:
 		return QueryResponse_SessionStats_case
+	case *queryResponse_UsualRange:
+		return QueryResponse_UsualRange_case
 	default:
 		return QueryResponse_Result_not_set_case
 	}
@@ -1441,6 +1758,8 @@ type QueryResponse_builder struct {
 	TopK         *TopKResult
 	// SESSION_STATS.
 	SessionStats *SessionStatsResult
+	// USUAL_RANGE.
+	UsualRange *UsualRangeResult
 	// -- end of xxx_hidden_Result
 	// When the request that made this answer came in. Set only for a request with max_age.
 	ComputedAt *timestamppb.Timestamp
@@ -1470,6 +1789,9 @@ func (b0 QueryResponse_builder) Build() *QueryResponse {
 	}
 	if b.SessionStats != nil {
 		x.xxx_hidden_Result = &queryResponse_SessionStats{b.SessionStats}
+	}
+	if b.UsualRange != nil {
+		x.xxx_hidden_Result = &queryResponse_UsualRange{b.UsualRange}
 	}
 	x.xxx_hidden_ComputedAt = b.ComputedAt
 	return m0
@@ -1518,6 +1840,11 @@ type queryResponse_SessionStats struct {
 	SessionStats *SessionStatsResult `protobuf:"bytes,8,opt,name=session_stats,json=sessionStats,oneof"`
 }
 
+type queryResponse_UsualRange struct {
+	// USUAL_RANGE.
+	UsualRange *UsualRangeResult `protobuf:"bytes,10,opt,name=usual_range,json=usualRange,oneof"`
+}
+
 func (*queryResponse_Trends) isQueryResponse_Result() {}
 
 func (*queryResponse_Segmentation) isQueryResponse_Result() {}
@@ -1531,6 +1858,8 @@ func (*queryResponse_UserFlow) isQueryResponse_Result() {}
 func (*queryResponse_TopK) isQueryResponse_Result() {}
 
 func (*queryResponse_SessionStats) isQueryResponse_Result() {}
+
+func (*queryResponse_UsualRange) isQueryResponse_Result() {}
 
 type SegmentUsersRequest struct {
 	state                           protoimpl.MessageState `protogen:"opaque.v1"`
@@ -1823,6 +2152,237 @@ func (b0 SegmentUsersResponse_builder) Build() *SegmentUsersResponse {
 	return m0
 }
 
+// RetentionDayRange is some of the days since a person joined, both included. Day 0 is the day
+// they joined, in the request's timezone.
+type RetentionDayRange struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_FirstDay    int32                  `protobuf:"varint,1,opt,name=first_day,json=firstDay"`
+	xxx_hidden_LastDay     int32                  `protobuf:"varint,2,opt,name=last_day,json=lastDay"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *RetentionDayRange) Reset() {
+	*x = RetentionDayRange{}
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetentionDayRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetentionDayRange) ProtoMessage() {}
+
+func (x *RetentionDayRange) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *RetentionDayRange) GetFirstDay() int32 {
+	if x != nil {
+		return x.xxx_hidden_FirstDay
+	}
+	return 0
+}
+
+func (x *RetentionDayRange) GetLastDay() int32 {
+	if x != nil {
+		return x.xxx_hidden_LastDay
+	}
+	return 0
+}
+
+func (x *RetentionDayRange) SetFirstDay(v int32) {
+	x.xxx_hidden_FirstDay = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *RetentionDayRange) SetLastDay(v int32) {
+	x.xxx_hidden_LastDay = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *RetentionDayRange) HasFirstDay() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *RetentionDayRange) HasLastDay() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *RetentionDayRange) ClearFirstDay() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_FirstDay = 0
+}
+
+func (x *RetentionDayRange) ClearLastDay() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_LastDay = 0
+}
+
+type RetentionDayRange_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	FirstDay *int32
+	LastDay  *int32
+}
+
+func (b0 RetentionDayRange_builder) Build() *RetentionDayRange {
+	m0 := &RetentionDayRange{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.FirstDay != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_FirstDay = *b.FirstDay
+	}
+	if b.LastDay != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_LastDay = *b.LastDay
+	}
+	return m0
+}
+
+// RetentionSpend is an event with an amount that was spent to get people to join, such as an
+// ad_spend event per campaign and day. It belongs to no person: it counts once for everybody who
+// joined in the bucket it was spent in, and with breakdowns for those with the same values.
+type RetentionSpend struct {
+	state                          protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Event               *v1.EventFilter        `protobuf:"bytes,1,opt,name=event"`
+	xxx_hidden_AmountProperty      *string                `protobuf:"bytes,2,opt,name=amount_property,json=amountProperty"`
+	xxx_hidden_BreakdownProperties []string               `protobuf:"bytes,3,rep,name=breakdown_properties,json=breakdownProperties"`
+	XXX_raceDetectHookData         protoimpl.RaceDetectHookData
+	XXX_presence                   [1]uint32
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
+}
+
+func (x *RetentionSpend) Reset() {
+	*x = RetentionSpend{}
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetentionSpend) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetentionSpend) ProtoMessage() {}
+
+func (x *RetentionSpend) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *RetentionSpend) GetEvent() *v1.EventFilter {
+	if x != nil {
+		return x.xxx_hidden_Event
+	}
+	return nil
+}
+
+func (x *RetentionSpend) GetAmountProperty() string {
+	if x != nil {
+		if x.xxx_hidden_AmountProperty != nil {
+			return *x.xxx_hidden_AmountProperty
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *RetentionSpend) GetBreakdownProperties() []string {
+	if x != nil {
+		return x.xxx_hidden_BreakdownProperties
+	}
+	return nil
+}
+
+func (x *RetentionSpend) SetEvent(v *v1.EventFilter) {
+	x.xxx_hidden_Event = v
+}
+
+func (x *RetentionSpend) SetAmountProperty(v string) {
+	x.xxx_hidden_AmountProperty = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *RetentionSpend) SetBreakdownProperties(v []string) {
+	x.xxx_hidden_BreakdownProperties = v
+}
+
+func (x *RetentionSpend) HasEvent() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Event != nil
+}
+
+func (x *RetentionSpend) HasAmountProperty() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *RetentionSpend) ClearEvent() {
+	x.xxx_hidden_Event = nil
+}
+
+func (x *RetentionSpend) ClearAmountProperty() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_AmountProperty = nil
+}
+
+type RetentionSpend_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Needs a kind or a filter. filter_groups don't apply to it.
+	Event *v1.EventFilter
+	// The property with the amount.
+	AmountProperty *string
+	// For each of spec.breakdowns, the property of the spend that has its values, such as
+	// campaign for $utmCampaign, also when both have the same name.
+	BreakdownProperties []string
+}
+
+func (b0 RetentionSpend_builder) Build() *RetentionSpend {
+	m0 := &RetentionSpend{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Event = b.Event
+	if b.AmountProperty != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_AmountProperty = b.AmountProperty
+	}
+	x.xxx_hidden_BreakdownProperties = b.BreakdownProperties
+	return m0
+}
+
 type SessionQuery struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Metric      SessionMetric          `protobuf:"varint,1,opt,name=metric,enum=shared.insights.v1.SessionMetric"`
@@ -1836,7 +2396,7 @@ type SessionQuery struct {
 
 func (x *SessionQuery) Reset() {
 	*x = SessionQuery{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[5]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1848,7 +2408,7 @@ func (x *SessionQuery) String() string {
 func (*SessionQuery) ProtoMessage() {}
 
 func (x *SessionQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[5]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1921,8 +2481,9 @@ func (x *SessionQuery) ClearScope() {
 type SessionQuery_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// The session metric to compute. Required for TRENDS and SEGMENTATION, and left
-	// unset for SESSION_STATS, which lists its metrics in metrics.
+	// The session metric to compute. Required for TRENDS, SEGMENTATION and
+	// USUAL_RANGE, which takes SESSIONS only, and left unset for SESSION_STATS, which
+	// lists its metrics in metrics.
 	Metric *SessionMetric
 	// Optional event scope used to decide which events participate in a session
 	// metric. Empty scope means all events in the session; a kind/filters scope
@@ -1965,7 +2526,7 @@ type UserFlowQuery struct {
 
 func (x *UserFlowQuery) Reset() {
 	*x = UserFlowQuery{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[6]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1977,7 +2538,7 @@ func (x *UserFlowQuery) String() string {
 func (*UserFlowQuery) ProtoMessage() {}
 
 func (x *UserFlowQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[6]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2243,7 +2804,7 @@ type TopKQuery struct {
 
 func (x *TopKQuery) Reset() {
 	*x = TopKQuery{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[7]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2255,7 +2816,7 @@ func (x *TopKQuery) String() string {
 func (*TopKQuery) ProtoMessage() {}
 
 func (x *TopKQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[7]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2514,7 +3075,7 @@ type TopKResult struct {
 
 func (x *TopKResult) Reset() {
 	*x = TopKResult{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[8]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2526,7 +3087,7 @@ func (x *TopKResult) String() string {
 func (*TopKResult) ProtoMessage() {}
 
 func (x *TopKResult) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[8]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2578,7 +3139,7 @@ type TopKRow struct {
 
 func (x *TopKRow) Reset() {
 	*x = TopKRow{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[9]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2590,7 +3151,7 @@ func (x *TopKRow) String() string {
 func (*TopKRow) ProtoMessage() {}
 
 func (x *TopKRow) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[9]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2756,7 +3317,7 @@ type MapQuery struct {
 
 func (x *MapQuery) Reset() {
 	*x = MapQuery{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[10]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2768,7 +3329,7 @@ func (x *MapQuery) String() string {
 func (*MapQuery) ProtoMessage() {}
 
 func (x *MapQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[10]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2897,7 +3458,7 @@ type TopKProfile struct {
 
 func (x *TopKProfile) Reset() {
 	*x = TopKProfile{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[11]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2909,7 +3470,7 @@ func (x *TopKProfile) String() string {
 func (*TopKProfile) ProtoMessage() {}
 
 func (x *TopKProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[11]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3035,7 +3596,7 @@ type UserFlowNode struct {
 
 func (x *UserFlowNode) Reset() {
 	*x = UserFlowNode{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[12]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3047,7 +3608,7 @@ func (x *UserFlowNode) String() string {
 func (*UserFlowNode) ProtoMessage() {}
 
 func (x *UserFlowNode) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[12]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3220,7 +3781,7 @@ type UserFlowLink struct {
 
 func (x *UserFlowLink) Reset() {
 	*x = UserFlowLink{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[13]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3232,7 +3793,7 @@ func (x *UserFlowLink) String() string {
 func (*UserFlowLink) ProtoMessage() {}
 
 func (x *UserFlowLink) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[13]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3358,7 +3919,7 @@ type UserFlowResult struct {
 
 func (x *UserFlowResult) Reset() {
 	*x = UserFlowResult{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[14]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3370,7 +3931,7 @@ func (x *UserFlowResult) String() string {
 func (*UserFlowResult) ProtoMessage() {}
 
 func (x *UserFlowResult) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[14]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3435,7 +3996,7 @@ type FilterGroup struct {
 
 func (x *FilterGroup) Reset() {
 	*x = FilterGroup{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[15]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3447,7 +4008,7 @@ func (x *FilterGroup) String() string {
 func (*FilterGroup) ProtoMessage() {}
 
 func (x *FilterGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[15]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3530,7 +4091,7 @@ type EventQuery struct {
 
 func (x *EventQuery) Reset() {
 	*x = EventQuery{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[16]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3542,7 +4103,7 @@ func (x *EventQuery) String() string {
 func (*EventQuery) ProtoMessage() {}
 
 func (x *EventQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[16]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3657,7 +4218,8 @@ type EventQuery_builder struct {
 
 	Event *v1.EventFilter
 	// Aggregation type. Defaults to TOTAL when unspecified.
-	// Only used for trends and segmentation; ignored for funnel and retention.
+	// Used for trends, segmentation, usual range, and the second event of retention that adds
+	// up (see RetentionMeasure); ignored for funnel and other retention.
 	Aggregation *AggregationType
 	// Property name to aggregate on. Required for SUM/AVG/MIN/MAX; ignored for TOTAL/UNIQUE_USERS/PER_USER_AVG.
 	// Pattern uses * (not +) because this field may be empty for count-based aggregation types.
@@ -3702,7 +4264,7 @@ type Formula struct {
 
 func (x *Formula) Reset() {
 	*x = Formula{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[17]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3714,7 +4276,7 @@ func (x *Formula) String() string {
 func (*Formula) ProtoMessage() {}
 
 func (x *Formula) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[17]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3813,7 +4375,7 @@ type Breakdown struct {
 
 func (x *Breakdown) Reset() {
 	*x = Breakdown{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[18]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3825,7 +4387,7 @@ func (x *Breakdown) String() string {
 func (*Breakdown) ProtoMessage() {}
 
 func (x *Breakdown) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[18]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3890,7 +4452,7 @@ type TrendsResult struct {
 
 func (x *TrendsResult) Reset() {
 	*x = TrendsResult{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[19]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3902,7 +4464,7 @@ func (x *TrendsResult) String() string {
 func (*TrendsResult) ProtoMessage() {}
 
 func (x *TrendsResult) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[19]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3955,7 +4517,7 @@ type TrendSeries struct {
 
 func (x *TrendSeries) Reset() {
 	*x = TrendSeries{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[20]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3967,7 +4529,7 @@ func (x *TrendSeries) String() string {
 func (*TrendSeries) ProtoMessage() {}
 
 func (x *TrendSeries) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[20]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4094,7 +4656,7 @@ type SegmentationResult struct {
 
 func (x *SegmentationResult) Reset() {
 	*x = SegmentationResult{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[21]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4106,7 +4668,7 @@ func (x *SegmentationResult) String() string {
 func (*SegmentationResult) ProtoMessage() {}
 
 func (x *SegmentationResult) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[21]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4169,7 +4731,7 @@ type SessionStatsResult struct {
 
 func (x *SessionStatsResult) Reset() {
 	*x = SessionStatsResult{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[22]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4181,7 +4743,7 @@ func (x *SessionStatsResult) String() string {
 func (*SessionStatsResult) ProtoMessage() {}
 
 func (x *SessionStatsResult) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[22]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4233,7 +4795,7 @@ type SessionMetricStats struct {
 
 func (x *SessionMetricStats) Reset() {
 	*x = SessionMetricStats{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[23]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4245,7 +4807,7 @@ func (x *SessionMetricStats) String() string {
 func (*SessionMetricStats) ProtoMessage() {}
 
 func (x *SessionMetricStats) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[23]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4379,6 +4941,278 @@ func (b0 SessionMetricStats_builder) Build() *SessionMetricStats {
 	return m0
 }
 
+// UsualRangeResult is a count over time_range, and what is usual over the same clock
+// times in the project's timezone. Usual goes by the 10 most recent past days of the
+// same kind, Monday to Friday or Saturday and Sunday, at most 28 days back. A past
+// day doesn't count when it was nearly empty, with under 50 visitors in the 24 hours
+// from time_range's start, or when one of time_range's hours had nobody on it though
+// that hour's median is 10 or more: tracking was probably off. The request's filters
+// apply to all of these counts. A session query goes by sessions instead of visitors.
+type UsualRangeResult struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Total       float64                `protobuf:"fixed64,1,opt,name=total"`
+	xxx_hidden_UsualTotal  float64                `protobuf:"fixed64,2,opt,name=usual_total,json=usualTotal"`
+	xxx_hidden_Points      *[]*UsualRangePoint    `protobuf:"bytes,3,rep,name=points"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *UsualRangeResult) Reset() {
+	*x = UsualRangeResult{}
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsualRangeResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsualRangeResult) ProtoMessage() {}
+
+func (x *UsualRangeResult) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *UsualRangeResult) GetTotal() float64 {
+	if x != nil {
+		return x.xxx_hidden_Total
+	}
+	return 0
+}
+
+func (x *UsualRangeResult) GetUsualTotal() float64 {
+	if x != nil {
+		return x.xxx_hidden_UsualTotal
+	}
+	return 0
+}
+
+func (x *UsualRangeResult) GetPoints() []*UsualRangePoint {
+	if x != nil {
+		if x.xxx_hidden_Points != nil {
+			return *x.xxx_hidden_Points
+		}
+	}
+	return nil
+}
+
+func (x *UsualRangeResult) SetTotal(v float64) {
+	x.xxx_hidden_Total = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *UsualRangeResult) SetUsualTotal(v float64) {
+	x.xxx_hidden_UsualTotal = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *UsualRangeResult) SetPoints(v []*UsualRangePoint) {
+	x.xxx_hidden_Points = &v
+}
+
+func (x *UsualRangeResult) HasTotal() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *UsualRangeResult) HasUsualTotal() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *UsualRangeResult) ClearTotal() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Total = 0
+}
+
+func (x *UsualRangeResult) ClearUsualTotal() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_UsualTotal = 0
+}
+
+type UsualRangeResult_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The count over time_range: the number a SEGMENTATION query returns.
+	Total *float64
+	// The median of the same count on the past days. When time_range touches two
+	// days, both have to be of the same kind as the days they stand for. Absent with
+	// fewer than 3 such past days, or when the middle one of them has under 500
+	// visitors in the 24 hours from time_range's start.
+	UsualTotal *float64
+	// What is usual for each hour of time_range so far, by the past days of the same
+	// kind as the hour's own day. An hour with fewer than 5 of them, or with under 500
+	// visitors on the middle one, is left out.
+	Points []*UsualRangePoint
+}
+
+func (b0 UsualRangeResult_builder) Build() *UsualRangeResult {
+	m0 := &UsualRangeResult{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Total != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		x.xxx_hidden_Total = *b.Total
+	}
+	if b.UsualTotal != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_UsualTotal = *b.UsualTotal
+	}
+	x.xxx_hidden_Points = &b.Points
+	return m0
+}
+
+// UsualRangePoint holds the lowest and the highest count of one clock hour on the
+// past days, but for the days that were odd in that hour: those with over 1.5 times
+// its median count, or under two thirds of it. They stay in when fewer than 5 days
+// would be left, or when the median is 0. The hour time_range ends in is compared
+// with the same part of it.
+type UsualRangePoint struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Time        *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time"`
+	xxx_hidden_Low         float64                `protobuf:"fixed64,2,opt,name=low"`
+	xxx_hidden_High        float64                `protobuf:"fixed64,3,opt,name=high"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *UsualRangePoint) Reset() {
+	*x = UsualRangePoint{}
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsualRangePoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsualRangePoint) ProtoMessage() {}
+
+func (x *UsualRangePoint) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *UsualRangePoint) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_Time
+	}
+	return nil
+}
+
+func (x *UsualRangePoint) GetLow() float64 {
+	if x != nil {
+		return x.xxx_hidden_Low
+	}
+	return 0
+}
+
+func (x *UsualRangePoint) GetHigh() float64 {
+	if x != nil {
+		return x.xxx_hidden_High
+	}
+	return 0
+}
+
+func (x *UsualRangePoint) SetTime(v *timestamppb.Timestamp) {
+	x.xxx_hidden_Time = v
+}
+
+func (x *UsualRangePoint) SetLow(v float64) {
+	x.xxx_hidden_Low = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *UsualRangePoint) SetHigh(v float64) {
+	x.xxx_hidden_High = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+}
+
+func (x *UsualRangePoint) HasTime() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Time != nil
+}
+
+func (x *UsualRangePoint) HasLow() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *UsualRangePoint) HasHigh() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *UsualRangePoint) ClearTime() {
+	x.xxx_hidden_Time = nil
+}
+
+func (x *UsualRangePoint) ClearLow() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Low = 0
+}
+
+func (x *UsualRangePoint) ClearHigh() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_High = 0
+}
+
+type UsualRangePoint_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The start of the hour, as in TrendsResult.
+	Time *timestamppb.Timestamp
+	Low  *float64
+	High *float64
+}
+
+func (b0 UsualRangePoint_builder) Build() *UsualRangePoint {
+	m0 := &UsualRangePoint{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Time = b.Time
+	if b.Low != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_Low = *b.Low
+	}
+	if b.High != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_High = *b.High
+	}
+	return m0
+}
+
 // FunnelResult contains one FunnelSeries per breakdown combination.
 // When no breakdown is requested, there is exactly one series with an empty breakdown map.
 type FunnelResult struct {
@@ -4390,7 +5224,7 @@ type FunnelResult struct {
 
 func (x *FunnelResult) Reset() {
 	*x = FunnelResult{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[24]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4402,7 +5236,7 @@ func (x *FunnelResult) String() string {
 func (*FunnelResult) ProtoMessage() {}
 
 func (x *FunnelResult) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[24]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4452,7 +5286,7 @@ type FunnelSeries struct {
 
 func (x *FunnelSeries) Reset() {
 	*x = FunnelSeries{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[25]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4464,7 +5298,7 @@ func (x *FunnelSeries) String() string {
 func (*FunnelSeries) ProtoMessage() {}
 
 func (x *FunnelSeries) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[25]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4529,7 +5363,7 @@ type DistributionBucket struct {
 
 func (x *DistributionBucket) Reset() {
 	*x = DistributionBucket{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[26]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4541,7 +5375,7 @@ func (x *DistributionBucket) String() string {
 func (*DistributionBucket) ProtoMessage() {}
 
 func (x *DistributionBucket) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[26]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4674,7 +5508,7 @@ type StepTiming struct {
 
 func (x *StepTiming) Reset() {
 	*x = StepTiming{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[27]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4686,7 +5520,7 @@ func (x *StepTiming) String() string {
 func (*StepTiming) ProtoMessage() {}
 
 func (x *StepTiming) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[27]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4815,7 +5649,7 @@ type FunnelStep struct {
 
 func (x *FunnelStep) Reset() {
 	*x = FunnelStep{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[28]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4827,7 +5661,7 @@ func (x *FunnelStep) String() string {
 func (*FunnelStep) ProtoMessage() {}
 
 func (x *FunnelStep) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[28]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4937,18 +5771,26 @@ func (b0 FunnelStep_builder) Build() *FunnelStep {
 	return m0
 }
 
-// RetentionResult contains one RetentionSeries per breakdown combination.
-// When no breakdown is requested, there is exactly one series with an empty breakdown map.
+// RetentionResult contains one RetentionSeries per breakdown combination, and none when there
+// are no cohorts. When no breakdown is requested, there is one series with an empty breakdown
+// map.
 type RetentionResult struct {
-	state             protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Series *[]*RetentionSeries    `protobuf:"bytes,1,rep,name=series"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Series                 *[]*RetentionSeries    `protobuf:"bytes,1,rep,name=series"`
+	xxx_hidden_Overall                *RetentionOverall      `protobuf:"bytes,2,opt,name=overall"`
+	xxx_hidden_CurrencyCodes          []string               `protobuf:"bytes,3,rep,name=currency_codes,json=currencyCodes"`
+	xxx_hidden_SkippedEventCount      int64                  `protobuf:"varint,4,opt,name=skipped_event_count,json=skippedEventCount"`
+	xxx_hidden_SpendCurrencyCodes     []string               `protobuf:"bytes,5,rep,name=spend_currency_codes,json=spendCurrencyCodes"`
+	xxx_hidden_SkippedSpendEventCount int64                  `protobuf:"varint,6,opt,name=skipped_spend_event_count,json=skippedSpendEventCount"`
+	XXX_raceDetectHookData            protoimpl.RaceDetectHookData
+	XXX_presence                      [1]uint32
+	unknownFields                     protoimpl.UnknownFields
+	sizeCache                         protoimpl.SizeCache
 }
 
 func (x *RetentionResult) Reset() {
 	*x = RetentionResult{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[29]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4960,7 +5802,7 @@ func (x *RetentionResult) String() string {
 func (*RetentionResult) ProtoMessage() {}
 
 func (x *RetentionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[29]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4980,14 +5822,122 @@ func (x *RetentionResult) GetSeries() []*RetentionSeries {
 	return nil
 }
 
+func (x *RetentionResult) GetOverall() *RetentionOverall {
+	if x != nil {
+		return x.xxx_hidden_Overall
+	}
+	return nil
+}
+
+func (x *RetentionResult) GetCurrencyCodes() []string {
+	if x != nil {
+		return x.xxx_hidden_CurrencyCodes
+	}
+	return nil
+}
+
+func (x *RetentionResult) GetSkippedEventCount() int64 {
+	if x != nil {
+		return x.xxx_hidden_SkippedEventCount
+	}
+	return 0
+}
+
+func (x *RetentionResult) GetSpendCurrencyCodes() []string {
+	if x != nil {
+		return x.xxx_hidden_SpendCurrencyCodes
+	}
+	return nil
+}
+
+func (x *RetentionResult) GetSkippedSpendEventCount() int64 {
+	if x != nil {
+		return x.xxx_hidden_SkippedSpendEventCount
+	}
+	return 0
+}
+
 func (x *RetentionResult) SetSeries(v []*RetentionSeries) {
 	x.xxx_hidden_Series = &v
+}
+
+func (x *RetentionResult) SetOverall(v *RetentionOverall) {
+	x.xxx_hidden_Overall = v
+}
+
+func (x *RetentionResult) SetCurrencyCodes(v []string) {
+	x.xxx_hidden_CurrencyCodes = v
+}
+
+func (x *RetentionResult) SetSkippedEventCount(v int64) {
+	x.xxx_hidden_SkippedEventCount = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+}
+
+func (x *RetentionResult) SetSpendCurrencyCodes(v []string) {
+	x.xxx_hidden_SpendCurrencyCodes = v
+}
+
+func (x *RetentionResult) SetSkippedSpendEventCount(v int64) {
+	x.xxx_hidden_SkippedSpendEventCount = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+}
+
+func (x *RetentionResult) HasOverall() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Overall != nil
+}
+
+func (x *RetentionResult) HasSkippedEventCount() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *RetentionResult) HasSkippedSpendEventCount() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *RetentionResult) ClearOverall() {
+	x.xxx_hidden_Overall = nil
+}
+
+func (x *RetentionResult) ClearSkippedEventCount() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_SkippedEventCount = 0
+}
+
+func (x *RetentionResult) ClearSkippedSpendEventCount() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_SkippedSpendEventCount = 0
 }
 
 type RetentionResult_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// With values, those with the most spend come first, then those with the most people, and
+	// "$others" last.
 	Series []*RetentionSeries
+	// Everybody. Only when cohorts have values.
+	Overall *RetentionOverall
+	// With SUM, the three-letter codes in the currency property of events[1], sorted and in
+	// upper case: a filter on one has to spell it as the events do. They are the currencies of
+	// the events counted, also when the property added up isn't an amount of money. The values
+	// add up amounts in several currencies as they are, and those without a code too.
+	CurrencyCodes []string
+	// With SUM, how many of events[1] have no number in aggregation_property. They add nothing.
+	SkippedEventCount *int64
+	// With RETURN_ON_SPEND, the codes of the spend. Amounts in different currencies are divided as
+	// they are, so the values mean something only when both lists have the same single code.
+	SpendCurrencyCodes []string
+	// With RETURN_ON_SPEND, how many spend events have no number in amount_property.
+	SkippedSpendEventCount *int64
 }
 
 func (b0 RetentionResult_builder) Build() *RetentionResult {
@@ -4995,6 +5945,17 @@ func (b0 RetentionResult_builder) Build() *RetentionResult {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Series = &b.Series
+	x.xxx_hidden_Overall = b.Overall
+	x.xxx_hidden_CurrencyCodes = b.CurrencyCodes
+	if b.SkippedEventCount != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		x.xxx_hidden_SkippedEventCount = *b.SkippedEventCount
+	}
+	x.xxx_hidden_SpendCurrencyCodes = b.SpendCurrencyCodes
+	if b.SkippedSpendEventCount != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_SkippedSpendEventCount = *b.SkippedSpendEventCount
+	}
 	return m0
 }
 
@@ -5004,13 +5965,14 @@ type RetentionSeries struct {
 	state                protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Breakdown map[string]string      `protobuf:"bytes,1,rep,name=breakdown" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_Cohorts   *[]*RetentionCohort    `protobuf:"bytes,2,rep,name=cohorts"`
+	xxx_hidden_Overall   *RetentionOverall      `protobuf:"bytes,3,opt,name=overall"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
 
 func (x *RetentionSeries) Reset() {
 	*x = RetentionSeries{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[30]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5022,7 +5984,7 @@ func (x *RetentionSeries) String() string {
 func (*RetentionSeries) ProtoMessage() {}
 
 func (x *RetentionSeries) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[30]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5049,6 +6011,13 @@ func (x *RetentionSeries) GetCohorts() []*RetentionCohort {
 	return nil
 }
 
+func (x *RetentionSeries) GetOverall() *RetentionOverall {
+	if x != nil {
+		return x.xxx_hidden_Overall
+	}
+	return nil
+}
+
 func (x *RetentionSeries) SetBreakdown(v map[string]string) {
 	x.xxx_hidden_Breakdown = v
 }
@@ -5057,11 +6026,28 @@ func (x *RetentionSeries) SetCohorts(v []*RetentionCohort) {
 	x.xxx_hidden_Cohorts = &v
 }
 
+func (x *RetentionSeries) SetOverall(v *RetentionOverall) {
+	x.xxx_hidden_Overall = v
+}
+
+func (x *RetentionSeries) HasOverall() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Overall != nil
+}
+
+func (x *RetentionSeries) ClearOverall() {
+	x.xxx_hidden_Overall = nil
+}
+
 type RetentionSeries_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Breakdown map[string]string
 	Cohorts   []*RetentionCohort
+	// Everybody in the series. Only when cohorts have values.
+	Overall *RetentionOverall
 }
 
 func (b0 RetentionSeries_builder) Build() *RetentionSeries {
@@ -5070,24 +6056,29 @@ func (b0 RetentionSeries_builder) Build() *RetentionSeries {
 	_, _ = b, x
 	x.xxx_hidden_Breakdown = b.Breakdown
 	x.xxx_hidden_Cohorts = &b.Cohorts
+	x.xxx_hidden_Overall = b.Overall
 	return m0
 }
 
-// RetentionCohort is a single cohort's retention data.
+// RetentionCohort is a single cohort's retention data. A cohort nobody came back
+// from is listed too; a bucket nobody started in has no cohort, unless there was spend in it.
 type RetentionCohort struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Cohort      *string                `protobuf:"bytes,1,opt,name=cohort"`
-	xxx_hidden_CohortSize  float64                `protobuf:"fixed64,2,opt,name=cohort_size,json=cohortSize"`
-	xxx_hidden_Points      *[]*DataPoint          `protobuf:"bytes,3,rep,name=points"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Cohort                *string                `protobuf:"bytes,1,opt,name=cohort"`
+	xxx_hidden_CohortSize            float64                `protobuf:"fixed64,2,opt,name=cohort_size,json=cohortSize"`
+	xxx_hidden_Points                *[]*DataPoint          `protobuf:"bytes,3,rep,name=points"`
+	xxx_hidden_Values                []float64              `protobuf:"fixed64,4,rep,packed,name=values"`
+	xxx_hidden_Spend                 float64                `protobuf:"fixed64,5,opt,name=spend"`
+	xxx_hidden_ConvertedPersonCounts []int64                `protobuf:"varint,6,rep,packed,name=converted_person_counts,json=convertedPersonCounts"`
+	XXX_raceDetectHookData           protoimpl.RaceDetectHookData
+	XXX_presence                     [1]uint32
+	unknownFields                    protoimpl.UnknownFields
+	sizeCache                        protoimpl.SizeCache
 }
 
 func (x *RetentionCohort) Reset() {
 	*x = RetentionCohort{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[31]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5099,7 +6090,7 @@ func (x *RetentionCohort) String() string {
 func (*RetentionCohort) ProtoMessage() {}
 
 func (x *RetentionCohort) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[31]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5136,18 +6127,52 @@ func (x *RetentionCohort) GetPoints() []*DataPoint {
 	return nil
 }
 
+func (x *RetentionCohort) GetValues() []float64 {
+	if x != nil {
+		return x.xxx_hidden_Values
+	}
+	return nil
+}
+
+func (x *RetentionCohort) GetSpend() float64 {
+	if x != nil {
+		return x.xxx_hidden_Spend
+	}
+	return 0
+}
+
+func (x *RetentionCohort) GetConvertedPersonCounts() []int64 {
+	if x != nil {
+		return x.xxx_hidden_ConvertedPersonCounts
+	}
+	return nil
+}
+
 func (x *RetentionCohort) SetCohort(v string) {
 	x.xxx_hidden_Cohort = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *RetentionCohort) SetCohortSize(v float64) {
 	x.xxx_hidden_CohortSize = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
 }
 
 func (x *RetentionCohort) SetPoints(v []*DataPoint) {
 	x.xxx_hidden_Points = &v
+}
+
+func (x *RetentionCohort) SetValues(v []float64) {
+	x.xxx_hidden_Values = v
+}
+
+func (x *RetentionCohort) SetSpend(v float64) {
+	x.xxx_hidden_Spend = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *RetentionCohort) SetConvertedPersonCounts(v []int64) {
+	x.xxx_hidden_ConvertedPersonCounts = v
 }
 
 func (x *RetentionCohort) HasCohort() bool {
@@ -5164,6 +6189,13 @@ func (x *RetentionCohort) HasCohortSize() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
+func (x *RetentionCohort) HasSpend() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *RetentionCohort) ClearCohort() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Cohort = nil
@@ -5174,13 +6206,33 @@ func (x *RetentionCohort) ClearCohortSize() {
 	x.xxx_hidden_CohortSize = 0
 }
 
+func (x *RetentionCohort) ClearSpend() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Spend = 0
+}
+
 type RetentionCohort_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Cohort bucket timestamp (RFC3339).
 	Cohort     *string
 	CohortSize *float64
-	Points     []*DataPoint
+	// With CAME_BACK, unless it counts days since each person joined: the percentage of the cohort
+	// that came back in each bucket. A bucket nobody came back in can be missing and counts as 0,
+	// so place a point by its time.
+	Points []*DataPoint
+	// In every other answer. values[n] is what the cohort has done by the end of the n-th bucket
+	// after its own, or with CAME_BACK_ON_OR_AFTER in that bucket or later. A bucket that isn't
+	// over has no value, so a missing one is no 0.
+	// With retention_rolling_days, it is by the end of each person's n-th 24 hours, and with
+	// CAME_BACK in them alone. With retention_day_ranges, values[i] is what they did in the i-th
+	// range alone. Either is over once it is for the last who can have joined.
+	Values []float64
+	// With RETURN_ON_SPEND, what was spent to get the cohort. Where it is 0 there are no values.
+	Spend *float64
+	// With PER_CONVERTED_PERSON, how many have done events[1] by the end of the n-th bucket, or in
+	// the i-th of retention_day_ranges. The value is over them, and 0 when there are none.
+	ConvertedPersonCounts []int64
 }
 
 func (b0 RetentionCohort_builder) Build() *RetentionCohort {
@@ -5188,14 +6240,188 @@ func (b0 RetentionCohort_builder) Build() *RetentionCohort {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Cohort != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_Cohort = b.Cohort
 	}
 	if b.CohortSize != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
 		x.xxx_hidden_CohortSize = *b.CohortSize
 	}
 	x.xxx_hidden_Points = &b.Points
+	x.xxx_hidden_Values = b.Values
+	if b.Spend != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		x.xxx_hidden_Spend = *b.Spend
+	}
+	x.xxx_hidden_ConvertedPersonCounts = b.ConvertedPersonCounts
+	return m0
+}
+
+// RetentionOverall is several cohorts together.
+type RetentionOverall struct {
+	state                            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_PersonCount           int64                  `protobuf:"varint,1,opt,name=person_count,json=personCount"`
+	xxx_hidden_Values                []float64              `protobuf:"fixed64,2,rep,packed,name=values"`
+	xxx_hidden_MaturePersonCounts    []int64                `protobuf:"varint,3,rep,packed,name=mature_person_counts,json=maturePersonCounts"`
+	xxx_hidden_Spend                 float64                `protobuf:"fixed64,4,opt,name=spend"`
+	xxx_hidden_MatureSpends          []float64              `protobuf:"fixed64,5,rep,packed,name=mature_spends,json=matureSpends"`
+	xxx_hidden_ConvertedPersonCounts []int64                `protobuf:"varint,6,rep,packed,name=converted_person_counts,json=convertedPersonCounts"`
+	XXX_raceDetectHookData           protoimpl.RaceDetectHookData
+	XXX_presence                     [1]uint32
+	unknownFields                    protoimpl.UnknownFields
+	sizeCache                        protoimpl.SizeCache
+}
+
+func (x *RetentionOverall) Reset() {
+	*x = RetentionOverall{}
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetentionOverall) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetentionOverall) ProtoMessage() {}
+
+func (x *RetentionOverall) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *RetentionOverall) GetPersonCount() int64 {
+	if x != nil {
+		return x.xxx_hidden_PersonCount
+	}
+	return 0
+}
+
+func (x *RetentionOverall) GetValues() []float64 {
+	if x != nil {
+		return x.xxx_hidden_Values
+	}
+	return nil
+}
+
+func (x *RetentionOverall) GetMaturePersonCounts() []int64 {
+	if x != nil {
+		return x.xxx_hidden_MaturePersonCounts
+	}
+	return nil
+}
+
+func (x *RetentionOverall) GetSpend() float64 {
+	if x != nil {
+		return x.xxx_hidden_Spend
+	}
+	return 0
+}
+
+func (x *RetentionOverall) GetMatureSpends() []float64 {
+	if x != nil {
+		return x.xxx_hidden_MatureSpends
+	}
+	return nil
+}
+
+func (x *RetentionOverall) GetConvertedPersonCounts() []int64 {
+	if x != nil {
+		return x.xxx_hidden_ConvertedPersonCounts
+	}
+	return nil
+}
+
+func (x *RetentionOverall) SetPersonCount(v int64) {
+	x.xxx_hidden_PersonCount = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+}
+
+func (x *RetentionOverall) SetValues(v []float64) {
+	x.xxx_hidden_Values = v
+}
+
+func (x *RetentionOverall) SetMaturePersonCounts(v []int64) {
+	x.xxx_hidden_MaturePersonCounts = v
+}
+
+func (x *RetentionOverall) SetSpend(v float64) {
+	x.xxx_hidden_Spend = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+}
+
+func (x *RetentionOverall) SetMatureSpends(v []float64) {
+	x.xxx_hidden_MatureSpends = v
+}
+
+func (x *RetentionOverall) SetConvertedPersonCounts(v []int64) {
+	x.xxx_hidden_ConvertedPersonCounts = v
+}
+
+func (x *RetentionOverall) HasPersonCount() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *RetentionOverall) HasSpend() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *RetentionOverall) ClearPersonCount() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_PersonCount = 0
+}
+
+func (x *RetentionOverall) ClearSpend() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Spend = 0
+}
+
+type RetentionOverall_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	PersonCount *int64
+	// As in a cohort, over the cohorts old enough to have an n-th value. The youngest drop out
+	// from one value to the next, so it can fall.
+	Values []float64
+	// How many people values[n] is over. With RETURN_ON_SPEND, those in cohorts with spend.
+	MaturePersonCounts []int64
+	// With RETURN_ON_SPEND, what was spent to get all the cohorts.
+	Spend *float64
+	// With RETURN_ON_SPEND, the spend that values[n] is a percentage of.
+	MatureSpends []float64
+	// With PER_CONVERTED_PERSON, as in a cohort, over the cohorts old enough.
+	ConvertedPersonCounts []int64
+}
+
+func (b0 RetentionOverall_builder) Build() *RetentionOverall {
+	m0 := &RetentionOverall{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.PersonCount != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		x.xxx_hidden_PersonCount = *b.PersonCount
+	}
+	x.xxx_hidden_Values = b.Values
+	x.xxx_hidden_MaturePersonCounts = b.MaturePersonCounts
+	if b.Spend != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		x.xxx_hidden_Spend = *b.Spend
+	}
+	x.xxx_hidden_MatureSpends = b.MatureSpends
+	x.xxx_hidden_ConvertedPersonCounts = b.ConvertedPersonCounts
 	return m0
 }
 
@@ -5211,7 +6437,7 @@ type DataPoint struct {
 
 func (x *DataPoint) Reset() {
 	*x = DataPoint{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[32]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5223,7 +6449,7 @@ func (x *DataPoint) String() string {
 func (*DataPoint) ProtoMessage() {}
 
 func (x *DataPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[32]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5312,7 +6538,7 @@ type GetPropertyValuesRequest struct {
 
 func (x *GetPropertyValuesRequest) Reset() {
 	*x = GetPropertyValuesRequest{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[33]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5324,7 +6550,7 @@ func (x *GetPropertyValuesRequest) String() string {
 func (*GetPropertyValuesRequest) ProtoMessage() {}
 
 func (x *GetPropertyValuesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[33]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5451,7 +6677,7 @@ type GetPropertyValuesResponse struct {
 
 func (x *GetPropertyValuesResponse) Reset() {
 	*x = GetPropertyValuesResponse{}
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[34]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5463,7 +6689,7 @@ func (x *GetPropertyValuesResponse) String() string {
 func (*GetPropertyValuesResponse) ProtoMessage() {}
 
 func (x *GetPropertyValuesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_shared_insights_v1_insights_proto_msgTypes[34]
+	mi := &file_shared_insights_v1_insights_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5503,7 +6729,7 @@ var File_shared_insights_v1_insights_proto protoreflect.FileDescriptor
 
 const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\n" +
-	"!shared/insights/v1/insights.proto\x12\x12shared.insights.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dcommon/v1/filter_schema.proto\x1a\x17common/v1/filters.proto\x1a\x14common/v1/time.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb5f\n" +
+	"!shared/insights/v1/insights.proto\x12\x12shared.insights.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1dcommon/v1/filter_schema.proto\x1a\x17common/v1/filters.proto\x1a\x14common/v1/time.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8e\x9a\x01\n" +
 	"\x10InsightQuerySpec\x12Q\n" +
 	"\finsight_type\x18\x01 \x01(\x0e2\x1f.shared.insights.v1.InsightTypeB\r\xbaH\n" +
 	"\xc8\x01\x01\x82\x01\x04\x10\x01 \x00R\vinsightType\x12@\n" +
@@ -5525,24 +6751,43 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\x03map\x18\r \x01(\v2\x1c.shared.insights.v1.MapQueryR\x03map\x12!\n" +
 	"\finclude_bots\x18\x0e \x01(\bR\vincludeBots\x12A\n" +
 	"\bformulas\x18\x0f \x03(\v2\x1b.shared.insights.v1.FormulaB\b\xbaH\x05\x92\x01\x02\x10\n" +
-	"R\bformulas:\xbc]\xbaH\xb8]\x1a\xa5\x02\n" +
+	"R\bformulas\x12[\n" +
+	"\x11retention_measure\x18\x10 \x01(\x0e2$.shared.insights.v1.RetentionMeasureB\b\xbaH\x05\x82\x01\x02\x10\x01R\x10retentionMeasure\x12K\n" +
+	"\x0fretention_spend\x18\x11 \x01(\v2\".shared.insights.v1.RetentionSpendR\x0eretentionSpend\x12R\n" +
+	"\x0eretention_join\x18\x12 \x01(\x0e2!.shared.insights.v1.RetentionJoinB\b\xbaH\x05\x82\x01\x02\x10\x01R\rretentionJoin\x124\n" +
+	"\x16retention_rolling_days\x18\x13 \x01(\bR\x14retentionRollingDays\x12\xea\x02\n" +
+	"\x14retention_day_ranges\x18\x14 \x03(\v2%.shared.insights.v1.RetentionDayRangeB\x90\x02\xbaH\x8c\x02\xba\x01\x83\x02\n" +
+	"-insight_query_spec.retention_day_ranges_order\x121retention_day_ranges must be in order of last_day\x1a\x9e\x01this.size() > 20|| [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].all(i, i + 1 >= this.size() || this[i].last_day <= this[i + 1].last_day)\x92\x01\x02\x10\x14R\x12retentionDayRanges:\xf3\x8b\x01\xbaH\xee\x8b\x01\x1a\xa5\x02\n" +
 	"2insight_query_spec.funnel_retention_require_events\x12=funnel and retention insight types require at least one event\x1a\xaf\x01(this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_FUNNEL&& this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_RETENTION)|| this.events.size() > 0\x1a\xd3\x01\n" +
 	"0insight_query_spec.funnel_only_conversion_window\x127conversion_window is only valid for funnel insight type\x1afthis.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_FUNNEL|| !has(this.conversion_window)\x1a\xcc\x01\n" +
-	"*insight_query_spec.funnel_only_step_timing\x129include_step_timing is only valid for funnel insight type\x1acthis.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_FUNNEL|| !this.include_step_timing\x1a\xe0\x02\n" +
-	"3insight_query_spec.session_only_trends_segmentation\x12Nsession is only valid for trends, segmentation and session stats insight types\x1a\xd8\x01!has(this.session) || this.insight_type in [  shared.insights.v1.InsightType.INSIGHT_TYPE_TRENDS,  shared.insights.v1.InsightType.INSIGHT_TYPE_SEGMENTATION,  shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS]\x1a\x82\x01\n" +
-	"$insight_query_spec.session_no_events\x12+session insights cannot also specify events\x1a-!has(this.session) || this.events.size() == 0\x1a\xee\x01\n" +
-	"*insight_query_spec.session_metric_required\x12?trends and segmentation session insights require session.metric\x1a\x7f!has(this.session) || has(this.session.metric)|| this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS\x1a\xf2\x01\n" +
+	"*insight_query_spec.funnel_only_step_timing\x129include_step_timing is only valid for funnel insight type\x1acthis.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_FUNNEL|| !this.include_step_timing\x1a\xa7\x03\n" +
+	"3insight_query_spec.session_only_trends_segmentation\x12[session is only valid for trends, segmentation, session stats and usual range insight types\x1a\x92\x02!has(this.session) || this.insight_type in [  shared.insights.v1.InsightType.INSIGHT_TYPE_TRENDS,  shared.insights.v1.InsightType.INSIGHT_TYPE_SEGMENTATION,  shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS,  shared.insights.v1.InsightType.INSIGHT_TYPE_USUAL_RANGE]\x1a\x82\x01\n" +
+	"$insight_query_spec.session_no_events\x12+session insights cannot also specify events\x1a-!has(this.session) || this.events.size() == 0\x1a\xfb\x01\n" +
+	"*insight_query_spec.session_metric_required\x12Ltrends, segmentation and usual range session insights require session.metric\x1a\x7f!has(this.session) || has(this.session.metric)|| this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS\x1a\xf2\x01\n" +
 	"1insight_query_spec.session_stats_metrics_required\x123session stats insight type requires session.metrics\x1a\x87\x01this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS|| (has(this.session) && this.session.metrics.size() > 0)\x1a\x89\x02\n" +
 	"*insight_query_spec.session_stats_no_metric\x12Xsession stats insights list their metrics in session.metrics; leave session.metric unset\x1a\x80\x01this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS|| !has(this.session) || !has(this.session.metric)\x1a\xb0\x02\n" +
 	"9insight_query_spec.session_metrics_only_for_session_stats\x12isession.metrics is only valid for session stats insight type; trends and segmentation take session.metric\x1a\x87\x01!has(this.session) || this.session.metrics.size() == 0|| this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS\x1a\x86\x02\n" +
-	".insight_query_spec.session_stats_no_breakdowns\x12fbreakdowns are not supported for session stats insight type; break down one session metric with trends\x1althis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS|| this.breakdowns.size() == 0\x1a\x9c\x03\n" +
+	".insight_query_spec.session_stats_no_breakdowns\x12fbreakdowns are not supported for session stats insight type; break down one session metric with trends\x1althis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS|| this.breakdowns.size() == 0\x1a\xe8\x04\n" +
+	"(insight_query_spec.usual_range_one_count\x12uusual range insight type requires one event with aggregation TOTAL or UNIQUE_USERS, or a session with metric SESSIONS\x1a\xc4\x03this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_USUAL_RANGE|| (has(this.session)  ? this.session.metric == shared.insights.v1.SessionMetric.SESSION_METRIC_SESSIONS  : this.events.size() == 1 && this.events[0].aggregation in [      shared.insights.v1.AggregationType.AGGREGATION_TYPE_UNSPECIFIED,      shared.insights.v1.AggregationType.AGGREGATION_TYPE_TOTAL,      shared.insights.v1.AggregationType.AGGREGATION_TYPE_UNIQUE_USERS    ])\x1a\xf2\x01\n" +
+	",insight_query_spec.usual_range_no_breakdowns\x12Vbreakdowns are not supported for usual range insight type; filter on one value instead\x1ajthis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_USUAL_RANGE|| this.breakdowns.size() == 0\x1a\x9c\x03\n" +
 	"@insight_query_spec.session_page_metrics_require_trends_breakdown\x12Hsession entry and exit metrics require trends with exactly one breakdown\x1a\x8d\x02!has(this.session)|| !(this.session.metric in [  shared.insights.v1.SessionMetric.SESSION_METRIC_ENTRY,  shared.insights.v1.SessionMetric.SESSION_METRIC_EXIT])|| (this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_TRENDS    && this.breakdowns.size() == 1)\x1a\xd8\x01\n" +
 	"-insight_query_spec.segmentation_no_breakdowns\x12:breakdowns are not supported for segmentation insight type\x1akthis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_SEGMENTATION|| this.breakdowns.size() == 0\x1a\xa0\x01\n" +
 	".insight_query_spec.unique_breakdown_properties\x12#breakdown properties must be unique\x1aIthis.breakdowns.size() > 5 || this.breakdowns.map(b, b.property).unique()\x1a\xa2\x01\n" +
 	"6insight_query_spec.breakdown_limit_requires_breakdowns\x12/breakdown_limit requires at least one breakdown\x1a7this.breakdown_limit == 0 || this.breakdowns.size() > 0\x1a\xdc\x01\n" +
 	"'insight_query_spec.retention_max_events\x12Kretention supports at most 2 events (start event and optional return event)\x1adthis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_RETENTION|| this.events.size() <= 2\x1a\xab\x01\n" +
-	"#insight_query_spec.funnel_max_steps\x12 funnel supports at most 20 steps\x1abthis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_FUNNEL|| this.events.size() <= 20\x1a\xce\x04\n" +
-	"7insight_query_spec.numeric_agg_only_trends_segmentation\x12PSUM/AVG/MIN/MAX aggregation types are only supported for trends and segmentation\x1a\xc0\x03this.events.size() > 50|| this.insight_type in [  shared.insights.v1.InsightType.INSIGHT_TYPE_TRENDS,  shared.insights.v1.InsightType.INSIGHT_TYPE_SEGMENTATION] || this.events.all(e,  !(e.aggregation in [    shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_AVG,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_MIN,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_MAX  ]))\x1a\xda\x01\n" +
+	"#insight_query_spec.funnel_max_steps\x12 funnel supports at most 20 steps\x1abthis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_FUNNEL|| this.events.size() <= 20\x1a\x9c\x02\n" +
+	"3insight_query_spec.retention_measure_only_retention\x12:retention_measure is only valid for retention insight type\x1a\xa8\x01this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_RETENTION|| this.retention_measure == shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_UNSPECIFIED\x1a\x8d\x02\n" +
+	"0insight_query_spec.retention_join_only_retention\x127retention_join is only valid for retention insight type\x1a\x9f\x01this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_RETENTION|| this.retention_join == shared.insights.v1.RetentionJoin.RETENTION_JOIN_UNSPECIFIED\x1a\xa2\x02\n" +
+	"0insight_query_spec.retention_days_only_retention\x12Yretention_rolling_days and retention_day_ranges are only valid for retention insight type\x1a\x92\x01this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_RETENTION|| !this.retention_rolling_days && this.retention_day_ranges.size() == 0\x1a\xc4\x04\n" +
+	".insight_query_spec.retention_sum_needs_measure\x12Vretention adds up a SUM only with a retention_measure that adds up, such as PER_PERSON\x1a\xb9\x03this.events.size() > 50|| this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_RETENTION|| !(this.retention_measure in [  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_UNSPECIFIED,  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_CAME_BACK,  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER]) || this.events.all(e, e.aggregation != shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM)\x1a\xf2\x06\n" +
+	"/insight_query_spec.retention_adds_up_two_events\x12\xa3\x01a retention_measure that adds up requires two events, each with a kind or a filter: the one people join with, and the one to count, with TOTAL, UNIQUE_USERS or SUM\x1a\x98\x05this.events.size() > 50|| this.retention_measure in [  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_UNSPECIFIED,  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_CAME_BACK,  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER] || (this.events.size() == 2  && this.events.all(e, e.event.kind != '' || e.event.filters.size() > 0)  && this.events[1].aggregation in [    shared.insights.v1.AggregationType.AGGREGATION_TYPE_UNSPECIFIED,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_TOTAL,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_UNIQUE_USERS,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM  ])\x1a\xb7\x04\n" +
+	"+insight_query_spec.retention_kind_or_filter\x12\x9c\x01retention_measure CAME_BACK_ON_OR_AFTER, retention_join FIRST_EVER, retention_rolling_days and retention_day_ranges require a kind or a filter in each event\x1a\xe8\x02this.events.size() > 50|| (this.retention_measure != shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER  && this.retention_join != shared.insights.v1.RetentionJoin.RETENTION_JOIN_FIRST_EVER  && !this.retention_rolling_days && this.retention_day_ranges.size() == 0)|| this.events.all(e, e.event.kind != '' || e.event.filters.size() > 0)\x1a\xa9\x02\n" +
+	"6insight_query_spec.retention_on_or_after_no_day_ranges\x12_retention_measure CAME_BACK_ON_OR_AFTER takes no retention_day_ranges, since a range has an end\x1a\x8d\x01this.retention_measure != shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER|| this.retention_day_ranges.size() == 0\x1a\x93\x03\n" +
+	"<insight_query_spec.retention_per_converted_person_not_unique\x12rretention_measure PER_CONVERTED_PERSON takes no UNIQUE_USERS on the second event: everybody it is over has done it\x1a\xde\x01this.retention_measure != shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_PER_CONVERTED_PERSON|| this.events.size() < 2|| this.events[1].aggregation != shared.insights.v1.AggregationType.AGGREGATION_TYPE_UNIQUE_USERS\x1a\xdf\x02\n" +
+	"0insight_query_spec.retention_return_on_spend_sum\x12Sretention_measure RETURN_ON_SPEND requires AGGREGATION_TYPE_SUM on the second event\x1a\xd5\x01this.retention_measure != shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_RETURN_ON_SPEND|| (this.events.size() == 2  && this.events[1].aggregation == shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM)\x1a\x8f\x02\n" +
+	"7insight_query_spec.retention_spend_with_return_on_spend\x12Uretention_measure RETURN_ON_SPEND requires retention_spend, and nothing else takes it\x1a}has(this.retention_spend)== (this.retention_measure == shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_RETURN_ON_SPEND)\x1a\xf6\x01\n" +
+	"7insight_query_spec.retention_spend_breakdown_properties\x12Rretention_spend.breakdown_properties must have one property for each of breakdowns\x1ag!has(this.retention_spend)|| this.retention_spend.breakdown_properties.size() == this.breakdowns.size()\x1a\xd7\b\n" +
+	"7insight_query_spec.numeric_agg_only_trends_segmentation\x12{SUM/AVG/MIN/MAX aggregation types are only supported for trends and segmentation, and SUM for the second event of retention\x1a\x9e\athis.events.size() > 50|| this.insight_type in [  shared.insights.v1.InsightType.INSIGHT_TYPE_TRENDS,  shared.insights.v1.InsightType.INSIGHT_TYPE_SEGMENTATION] || this.events.all(e,  !(e.aggregation in [    shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_AVG,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_MIN,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_MAX  ]))|| (this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_RETENTION  && this.events.size() == 2  && this.events[1].aggregation == shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM  && !(this.events[0].aggregation in [    shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_AVG,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_MIN,    shared.insights.v1.AggregationType.AGGREGATION_TYPE_MAX  ]))\x1a\xda\x01\n" +
 	"'insight_query_spec.formulas_only_trends\x12.formulas are only valid for trends over events\x1a\x7fthis.formulas.size() == 0|| (this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_TRENDS && this.events.size() > 0)\x1a\xb8\x01\n" +
 	"'insight_query_spec.hidden_needs_formula\x127an event can be hidden only when the spec has a formula\x1aTthis.events.size() > 50 || this.formulas.size() > 0 || this.events.all(e, !e.hidden)\x1a\xc8\x01\n" +
 	"/insight_query_spec.user_flow_only_for_user_flow\x122user_flow is only valid for user flow insight type\x1aa!has(this.user_flow)|| this.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_USER_FLOW\x1a\xb4\x01\n" +
@@ -5572,7 +6817,7 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"$insight_query_spec.map_no_breakdowns\x121breakdowns are not supported for map insight type\x1abthis.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_MAP|| this.breakdowns.size() == 0\x1a\xc4\x01\n" +
 	")insight_query_spec.map_no_breakdown_limit\x125breakdown_limit is not supported for map insight type\x1a`this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_MAP|| this.breakdown_limit == 0\x1a\xdc\x03\n" +
 	"/insight_query_spec.map_metric_property_required\x12>metric_property is required for SUM, AVG, MIN, and MAX metrics\x1a\xe8\x02this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_MAP|| !(this.map.metric in [  shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_AVG,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_MIN,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_MAX]) || this.map.metric_property != ''\x1a\xe2\x03\n" +
-	"7insight_query_spec.map_metric_property_only_for_numeric\x12@metric_property is only valid for SUM, AVG, MIN, and MAX metrics\x1a\xe4\x02this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_MAP|| this.map.metric_property == ''|| this.map.metric in [  shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_AVG,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_MIN,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_MAX]\"\xcf\x15\n" +
+	"7insight_query_spec.map_metric_property_only_for_numeric\x12@metric_property is only valid for SUM, AVG, MIN, and MAX metrics\x1a\xe4\x02this.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_MAP|| this.map.metric_property == ''|| this.map.metric in [  shared.insights.v1.AggregationType.AGGREGATION_TYPE_SUM,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_AVG,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_MIN,  shared.insights.v1.AggregationType.AGGREGATION_TYPE_MAX]\"\xa2\x1f\n" +
 	"\fQueryRequest\x12@\n" +
 	"\x04spec\x18\x01 \x01(\v2$.shared.insights.v1.InsightQuerySpecB\x06\xbaH\x03\xc8\x01\x01R\x04spec\x12;\n" +
 	"\n" +
@@ -5581,19 +6826,22 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\xc8\x01\x01\x82\x01\x04\x10\x01 \x00R\vgranularity\x127\n" +
 	"\btimezone\x18\f \x01(\tB\x1b\xbaH\x18r\x16\x18@2\x12^[A-Za-z0-9_+/-]*$R\btimezone\x12H\n" +
 	"\x15comparison_time_range\x18\r \x01(\v2\x14.common.v1.TimeRangeR\x13comparisonTimeRange\x12B\n" +
-	"\amax_age\x18\x0e \x01(\v2\x19.google.protobuf.DurationB\x0e\xbaH\v\xaa\x01\b\"\x04\b\x80\xa3\x052\x00R\x06maxAge:\xf4\x10\xbaH\xf0\x10\x1a\xef\x01\n" +
+	"\amax_age\x18\x0e \x01(\v2\x19.google.protobuf.DurationB\x0e\xbaH\v\xaa\x01\b\"\x04\b\x80\xa3\x052\x00R\x06maxAge:\xc7\x1a\xbaH\xc3\x1a\x1a\xef\x01\n" +
 	"*query_request.granularity_minute_max_range\x12;GRANULARITY_MINUTE requires a time range of at most 6 hours\x1a\x83\x01this.granularity != shared.insights.v1.Granularity.GRANULARITY_MINUTE|| this.time_range.to - this.time_range.from <= duration('6h')\x1a\xeb\x01\n" +
 	"(query_request.granularity_hour_max_range\x129GRANULARITY_HOUR requires a time range of at most 14 days\x1a\x83\x01this.granularity != shared.insights.v1.Granularity.GRANULARITY_HOUR|| this.time_range.to - this.time_range.from <= duration('336h')\x1a\xea\x01\n" +
 	"'query_request.granularity_day_max_range\x129GRANULARITY_DAY requires a time range of at most 365 days\x1a\x83\x01this.granularity != shared.insights.v1.Granularity.GRANULARITY_DAY|| this.time_range.to - this.time_range.from <= duration('8760h')\x1a\xfa\x01\n" +
 	"(query_request.granularity_week_max_range\x12FGRANULARITY_WEEK requires a time range of at most 1461 days (~4 years)\x1a\x85\x01this.granularity != shared.insights.v1.Granularity.GRANULARITY_WEEK|| this.time_range.to - this.time_range.from <= duration('35064h')\x1a\xfe\x01\n" +
-	")query_request.granularity_month_max_range\x12HGRANULARITY_MONTH requires a time range of at most 3652 days (~10 years)\x1a\x86\x01this.granularity != shared.insights.v1.Granularity.GRANULARITY_MONTH|| this.time_range.to - this.time_range.from <= duration('87660h')\x1a\xf1\x01\n" +
+	")query_request.granularity_month_max_range\x12HGRANULARITY_MONTH requires a time range of at most 3652 days (~10 years)\x1a\x86\x01this.granularity != shared.insights.v1.Granularity.GRANULARITY_MONTH|| this.time_range.to - this.time_range.from <= duration('87660h')\x1a\xd8\x02\n" +
+	" query_request.usual_range_hourly\x12Wusual range insight type requires GRANULARITY_HOUR and a time range of at most 25 hours\x1a\xda\x01this.spec.insight_type != shared.insights.v1.InsightType.INSIGHT_TYPE_USUAL_RANGE|| (this.granularity == shared.insights.v1.Granularity.GRANULARITY_HOUR  && this.time_range.to - this.time_range.from <= duration('25h'))\x1a\x9c\x03\n" +
+	"-query_request.retention_adds_up_not_by_minute\x12za retention_measure other than CAME_BACK requires GRANULARITY_HOUR, GRANULARITY_DAY, GRANULARITY_WEEK or GRANULARITY_MONTH\x1a\xee\x01this.granularity != shared.insights.v1.Granularity.GRANULARITY_MINUTE|| this.spec.retention_measure in [  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_UNSPECIFIED,  shared.insights.v1.RetentionMeasure.RETENTION_MEASURE_CAME_BACK]\x1a\xd6\x03\n" +
+	"(query_request.retention_days_granularity\x12\x8c\x01retention_day_ranges require GRANULARITY_DAY, GRANULARITY_WEEK or GRANULARITY_MONTH, and retention_rolling_days without them GRANULARITY_DAY\x1a\x9a\x02this.granularity == shared.insights.v1.Granularity.GRANULARITY_DAY|| (this.spec.retention_day_ranges.size() == 0  ? !this.spec.retention_rolling_days  : this.granularity in [    shared.insights.v1.Granularity.GRANULARITY_WEEK,    shared.insights.v1.Granularity.GRANULARITY_MONTH  ])\x1a\xf1\x01\n" +
 	"/query_request.comparison_requires_session_stats\x12Fcomparison_time_range is only supported for session stats insight type\x1av!has(this.comparison_time_range)|| this.spec.insight_type == shared.insights.v1.InsightType.INSIGHT_TYPE_SESSION_STATS\x1a\xc2\x01\n" +
 	"&query_request.comparison_before_window\x12=comparison_time_range must end at or before time_range starts\x1aY!has(this.comparison_time_range) || this.comparison_time_range.to <= this.time_range.from\x1a\x8d\x02\n" +
 	"\x1fquery_request.comparison_length\x12Bcomparison_time_range may be at most 4 days longer than time_range\x1a\xa5\x01!has(this.comparison_time_range)|| this.comparison_time_range.to - this.comparison_time_range.from   <= (this.time_range.to - this.time_range.from) + duration('96h')\x1a\xd9\x01\n" +
 	"&query_request.comparison_within_a_year\x12>comparison_time_range must start within 370 days of time_range\x1ao!has(this.comparison_time_range) || this.comparison_time_range.from >= this.time_range.from - duration('8880h')J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
 	"\x10\vJ\x04\b\v\x10\fR\finsight_typeR\x06eventsR\n" +
-	"breakdownsR\x0fbreakdown_limitR\rfilter_groupsR\x16filter_groups_operatorR\x11conversion_windowR\x13include_step_timing\"\xb0\x04\n" +
+	"breakdownsR\x0fbreakdown_limitR\rfilter_groupsR\x16filter_groups_operatorR\x11conversion_windowR\x13include_step_timing\"\xf9\x04\n" +
 	"\rQueryResponse\x12:\n" +
 	"\x06trends\x18\x02 \x01(\v2 .shared.insights.v1.TrendsResultH\x00R\x06trends\x12L\n" +
 	"\fsegmentation\x18\x03 \x01(\v2&.shared.insights.v1.SegmentationResultH\x00R\fsegmentation\x12:\n" +
@@ -5601,7 +6849,10 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\tretention\x18\x05 \x01(\v2#.shared.insights.v1.RetentionResultH\x00R\tretention\x12A\n" +
 	"\tuser_flow\x18\x06 \x01(\v2\".shared.insights.v1.UserFlowResultH\x00R\buserFlow\x125\n" +
 	"\x05top_k\x18\a \x01(\v2\x1e.shared.insights.v1.TopKResultH\x00R\x04topK\x12M\n" +
-	"\rsession_stats\x18\b \x01(\v2&.shared.insights.v1.SessionStatsResultH\x00R\fsessionStats\x12;\n" +
+	"\rsession_stats\x18\b \x01(\v2&.shared.insights.v1.SessionStatsResultH\x00R\fsessionStats\x12G\n" +
+	"\vusual_range\x18\n" +
+	" \x01(\v2$.shared.insights.v1.UsualRangeResultH\x00R\n" +
+	"usualRange\x12;\n" +
 	"\vcomputed_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"computedAtB\b\n" +
 	"\x06resultJ\x04\b\x01\x10\x02\"\x90\x03\n" +
@@ -5618,7 +6869,17 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\x16filter_groups_operator\x18\a \x01(\x0e2\x1a.common.v1.LogicalOperatorR\x14filterGroupsOperatorJ\x04\b\x03\x10\x04\"a\n" +
 	"\x14SegmentUsersResponse\x12!\n" +
 	"\fdistinct_ids\x18\x01 \x03(\tR\vdistinctIds\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xdb\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc7\x01\n" +
+	"\x11RetentionDayRange\x12$\n" +
+	"\tfirst_day\x18\x01 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\bfirstDay\x12#\n" +
+	"\blast_day\x18\x02 \x01(\x05B\b\xbaH\x05\x1a\x03\x18\xda\x05R\alastDay:g\xbaHd\x1ab\n" +
+	"\x19retention_day_range.order\x12$first_day must not be after last_day\x1a\x1fthis.first_day <= this.last_day\"\xe0\x04\n" +
+	"\x0eRetentionSpend\x12\xa7\x03\n" +
+	"\x05event\x18\x01 \x01(\v2\x16.common.v1.EventFilterB\xf8\x02\xbaH\xf4\x02\xba\x01|\n" +
+	"\x1eretention_spend.event_required\x12.retention_spend.event needs a kind or a filter\x1a*this.kind != '' || this.filters.size() > 0\xba\x01\xee\x01\n" +
+	"!retention_spend.event_not_profile\x12Zretention_spend belongs to no person, so its event can't be filtered by a profile property\x1amthis.filters.size() > 50 || this.filters.all(f, f.source != common.v1.PropertySource.PROPERTY_SOURCE_PROFILE)\xc8\x01\x01R\x05event\x12J\n" +
+	"\x0famount_property\x18\x02 \x01(\tB!\xbaH\x1e\xc8\x01\x01r\x19\x18\x80\b2\x14^\\$?[a-zA-Z0-9_.-]+$R\x0eamountProperty\x12X\n" +
+	"\x14breakdown_properties\x18\x03 \x03(\tB%\xbaH\"\x92\x01\x1f\x10\x05\"\x1br\x19\x18\x80\b2\x14^\\$?[a-zA-Z0-9_.-]+$R\x13breakdownProperties\"\xdb\x01\n" +
 	"\fSessionQuery\x12E\n" +
 	"\x06metric\x18\x01 \x01(\x0e2!.shared.insights.v1.SessionMetricB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x06metric\x12,\n" +
@@ -5724,7 +6985,16 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\x06metric\x18\x01 \x01(\x0e2!.shared.insights.v1.SessionMetricR\x06metric\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x01R\x05total\x12)\n" +
 	"\x10comparison_total\x18\x03 \x01(\x01R\x0fcomparisonTotal\x125\n" +
-	"\x06points\x18\x04 \x03(\v2\x1d.shared.insights.v1.DataPointR\x06points\"H\n" +
+	"\x06points\x18\x04 \x03(\v2\x1d.shared.insights.v1.DataPointR\x06points\"\x86\x01\n" +
+	"\x10UsualRangeResult\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x01R\x05total\x12\x1f\n" +
+	"\vusual_total\x18\x02 \x01(\x01R\n" +
+	"usualTotal\x12;\n" +
+	"\x06points\x18\x03 \x03(\v2#.shared.insights.v1.UsualRangePointR\x06points\"g\n" +
+	"\x0fUsualRangePoint\x12.\n" +
+	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x10\n" +
+	"\x03low\x18\x02 \x01(\x01R\x03low\x12\x12\n" +
+	"\x04high\x18\x03 \x01(\x01R\x04high\"H\n" +
 	"\fFunnelResult\x128\n" +
 	"\x06series\x18\x01 \x03(\v2 .shared.insights.v1.FunnelSeriesR\x06series\"\xd1\x01\n" +
 	"\fFunnelSeries\x12M\n" +
@@ -5750,20 +7020,36 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\n" +
 	"event_kind\x18\x01 \x01(\tR\teventKind\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x01R\x05total\x126\n" +
-	"\x06timing\x18\x03 \x01(\v2\x1e.shared.insights.v1.StepTimingR\x06timing\"N\n" +
+	"\x06timing\x18\x03 \x01(\v2\x1e.shared.insights.v1.StepTimingR\x06timing\"\xd2\x02\n" +
 	"\x0fRetentionResult\x12;\n" +
-	"\x06series\x18\x01 \x03(\v2#.shared.insights.v1.RetentionSeriesR\x06series\"\xe0\x01\n" +
+	"\x06series\x18\x01 \x03(\v2#.shared.insights.v1.RetentionSeriesR\x06series\x12>\n" +
+	"\aoverall\x18\x02 \x01(\v2$.shared.insights.v1.RetentionOverallR\aoverall\x12%\n" +
+	"\x0ecurrency_codes\x18\x03 \x03(\tR\rcurrencyCodes\x12.\n" +
+	"\x13skipped_event_count\x18\x04 \x01(\x03R\x11skippedEventCount\x120\n" +
+	"\x14spend_currency_codes\x18\x05 \x03(\tR\x12spendCurrencyCodes\x129\n" +
+	"\x19skipped_spend_event_count\x18\x06 \x01(\x03R\x16skippedSpendEventCount\"\xa0\x02\n" +
 	"\x0fRetentionSeries\x12P\n" +
 	"\tbreakdown\x18\x01 \x03(\v22.shared.insights.v1.RetentionSeries.BreakdownEntryR\tbreakdown\x12=\n" +
-	"\acohorts\x18\x02 \x03(\v2#.shared.insights.v1.RetentionCohortR\acohorts\x1a<\n" +
+	"\acohorts\x18\x02 \x03(\v2#.shared.insights.v1.RetentionCohortR\acohorts\x12>\n" +
+	"\aoverall\x18\x03 \x01(\v2$.shared.insights.v1.RetentionOverallR\aoverall\x1a<\n" +
 	"\x0eBreakdownEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x81\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe7\x01\n" +
 	"\x0fRetentionCohort\x12\x16\n" +
 	"\x06cohort\x18\x01 \x01(\tR\x06cohort\x12\x1f\n" +
 	"\vcohort_size\x18\x02 \x01(\x01R\n" +
 	"cohortSize\x125\n" +
-	"\x06points\x18\x03 \x03(\v2\x1d.shared.insights.v1.DataPointR\x06points\"Q\n" +
+	"\x06points\x18\x03 \x03(\v2\x1d.shared.insights.v1.DataPointR\x06points\x12\x16\n" +
+	"\x06values\x18\x04 \x03(\x01R\x06values\x12\x14\n" +
+	"\x05spend\x18\x05 \x01(\x01R\x05spend\x126\n" +
+	"\x17converted_person_counts\x18\x06 \x03(\x03R\x15convertedPersonCounts\"\xf2\x01\n" +
+	"\x10RetentionOverall\x12!\n" +
+	"\fperson_count\x18\x01 \x01(\x03R\vpersonCount\x12\x16\n" +
+	"\x06values\x18\x02 \x03(\x01R\x06values\x120\n" +
+	"\x14mature_person_counts\x18\x03 \x03(\x03R\x12maturePersonCounts\x12\x14\n" +
+	"\x05spend\x18\x04 \x01(\x01R\x05spend\x12#\n" +
+	"\rmature_spends\x18\x05 \x03(\x01R\fmatureSpends\x126\n" +
+	"\x17converted_person_counts\x18\x06 \x03(\x03R\x15convertedPersonCounts\"Q\n" +
 	"\tDataPoint\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value\"\xd1\x03\n" +
@@ -5775,7 +7061,7 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"event_kind\x18\x03 \x01(\tB\x1b\xbaH\x18r\x16\x18\xff\x012\x11^[a-zA-Z0-9_.-]*$R\teventKind:\xde\x01\xbaH\xda\x01\x1a\xd7\x01\n" +
 	"2get_property_values_request.auto_key_dollar_prefix\x12?auto property keys must start with '$' (for example '$browser')\x1a`this.source != common.v1.PropertySource.PROPERTY_SOURCE_AUTO|| this.property_key.startsWith('$')\"3\n" +
 	"\x19GetPropertyValuesResponse\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\tR\x06values*\x82\x02\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values*\xa0\x02\n" +
 	"\vInsightType\x12\x1c\n" +
 	"\x18INSIGHT_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13INSIGHT_TYPE_TRENDS\x10\x01\x12\x1d\n" +
@@ -5785,7 +7071,8 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\x16INSIGHT_TYPE_USER_FLOW\x10\x05\x12\x16\n" +
 	"\x12INSIGHT_TYPE_TOP_K\x10\x06\x12\x14\n" +
 	"\x10INSIGHT_TYPE_MAP\x10\a\x12\x1e\n" +
-	"\x1aINSIGHT_TYPE_SESSION_STATS\x10\b*\x9a\x01\n" +
+	"\x1aINSIGHT_TYPE_SESSION_STATS\x10\b\x12\x1c\n" +
+	"\x18INSIGHT_TYPE_USUAL_RANGE\x10\t*\x9a\x01\n" +
 	"\vGranularity\x12\x1b\n" +
 	"\x17GRANULARITY_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12GRANULARITY_MINUTE\x10\x01\x12\x14\n" +
@@ -5801,7 +7088,19 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\x14AGGREGATION_TYPE_SUM\x10\x04\x12\x18\n" +
 	"\x14AGGREGATION_TYPE_AVG\x10\x05\x12\x18\n" +
 	"\x14AGGREGATION_TYPE_MIN\x10\x06\x12\x18\n" +
-	"\x14AGGREGATION_TYPE_MAX\x10\a*\xeb\x01\n" +
+	"\x14AGGREGATION_TYPE_MAX\x10\a*\x95\x02\n" +
+	"\x10RetentionMeasure\x12!\n" +
+	"\x1dRETENTION_MEASURE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bRETENTION_MEASURE_CAME_BACK\x10\x01\x12 \n" +
+	"\x1cRETENTION_MEASURE_PER_PERSON\x10\x02\x12\x1b\n" +
+	"\x17RETENTION_MEASURE_TOTAL\x10\x03\x12%\n" +
+	"!RETENTION_MEASURE_RETURN_ON_SPEND\x10\x04\x12*\n" +
+	"&RETENTION_MEASURE_PER_CONVERTED_PERSON\x10\x05\x12+\n" +
+	"'RETENTION_MEASURE_CAME_BACK_ON_OR_AFTER\x10\x06*q\n" +
+	"\rRetentionJoin\x12\x1e\n" +
+	"\x1aRETENTION_JOIN_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dRETENTION_JOIN_FIRST_IN_RANGE\x10\x01\x12\x1d\n" +
+	"\x19RETENTION_JOIN_FIRST_EVER\x10\x02*\xeb\x01\n" +
 	"\rSessionMetric\x12\x1e\n" +
 	"\x1aSESSION_METRIC_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SESSION_METRIC_SESSIONS\x10\x01\x12\x1f\n" +
@@ -5817,148 +7116,165 @@ const file_shared_insights_v1_insights_proto_rawDesc = "" +
 	"\x11GetPropertyValues\x12,.shared.insights.v1.GetPropertyValuesRequest\x1a-.shared.insights.v1.GetPropertyValuesResponseB\xd5\x01\n" +
 	"\x16com.shared.insights.v1B\rInsightsProtoZ:github.com/pug-sh/sdk-go/gen/shared/insights/v1;insightsv1\xa2\x02\x03SIX\xaa\x02\x12Shared.Insights.V1\xca\x02\x12Shared\\Insights\\V1\xe2\x02\x1eShared\\Insights\\V1\\GPBMetadata\xea\x02\x14Shared::Insights::V1\x92\x03\a\xc2>\x04\x10\x03\x18\x00b\beditionsp\xe9\az\"google/protobuf/cpp_features.proto"
 
-var file_shared_insights_v1_insights_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_shared_insights_v1_insights_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_shared_insights_v1_insights_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_shared_insights_v1_insights_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_shared_insights_v1_insights_proto_goTypes = []any{
 	(InsightType)(0),                   // 0: shared.insights.v1.InsightType
 	(Granularity)(0),                   // 1: shared.insights.v1.Granularity
 	(AggregationType)(0),               // 2: shared.insights.v1.AggregationType
-	(SessionMetric)(0),                 // 3: shared.insights.v1.SessionMetric
-	(UserFlowQuery_NodeKind)(0),        // 4: shared.insights.v1.UserFlowQuery.NodeKind
-	(UserFlowQuery_GroupBy)(0),         // 5: shared.insights.v1.UserFlowQuery.GroupBy
-	(TopKQuery_Dimension)(0),           // 6: shared.insights.v1.TopKQuery.Dimension
-	(*InsightQuerySpec)(nil),           // 7: shared.insights.v1.InsightQuerySpec
-	(*QueryRequest)(nil),               // 8: shared.insights.v1.QueryRequest
-	(*QueryResponse)(nil),              // 9: shared.insights.v1.QueryResponse
-	(*SegmentUsersRequest)(nil),        // 10: shared.insights.v1.SegmentUsersRequest
-	(*SegmentUsersResponse)(nil),       // 11: shared.insights.v1.SegmentUsersResponse
-	(*SessionQuery)(nil),               // 12: shared.insights.v1.SessionQuery
-	(*UserFlowQuery)(nil),              // 13: shared.insights.v1.UserFlowQuery
-	(*TopKQuery)(nil),                  // 14: shared.insights.v1.TopKQuery
-	(*TopKResult)(nil),                 // 15: shared.insights.v1.TopKResult
-	(*TopKRow)(nil),                    // 16: shared.insights.v1.TopKRow
-	(*MapQuery)(nil),                   // 17: shared.insights.v1.MapQuery
-	(*TopKProfile)(nil),                // 18: shared.insights.v1.TopKProfile
-	(*UserFlowNode)(nil),               // 19: shared.insights.v1.UserFlowNode
-	(*UserFlowLink)(nil),               // 20: shared.insights.v1.UserFlowLink
-	(*UserFlowResult)(nil),             // 21: shared.insights.v1.UserFlowResult
-	(*FilterGroup)(nil),                // 22: shared.insights.v1.FilterGroup
-	(*EventQuery)(nil),                 // 23: shared.insights.v1.EventQuery
-	(*Formula)(nil),                    // 24: shared.insights.v1.Formula
-	(*Breakdown)(nil),                  // 25: shared.insights.v1.Breakdown
-	(*TrendsResult)(nil),               // 26: shared.insights.v1.TrendsResult
-	(*TrendSeries)(nil),                // 27: shared.insights.v1.TrendSeries
-	(*SegmentationResult)(nil),         // 28: shared.insights.v1.SegmentationResult
-	(*SessionStatsResult)(nil),         // 29: shared.insights.v1.SessionStatsResult
-	(*SessionMetricStats)(nil),         // 30: shared.insights.v1.SessionMetricStats
-	(*FunnelResult)(nil),               // 31: shared.insights.v1.FunnelResult
-	(*FunnelSeries)(nil),               // 32: shared.insights.v1.FunnelSeries
-	(*DistributionBucket)(nil),         // 33: shared.insights.v1.DistributionBucket
-	(*StepTiming)(nil),                 // 34: shared.insights.v1.StepTiming
-	(*FunnelStep)(nil),                 // 35: shared.insights.v1.FunnelStep
-	(*RetentionResult)(nil),            // 36: shared.insights.v1.RetentionResult
-	(*RetentionSeries)(nil),            // 37: shared.insights.v1.RetentionSeries
-	(*RetentionCohort)(nil),            // 38: shared.insights.v1.RetentionCohort
-	(*DataPoint)(nil),                  // 39: shared.insights.v1.DataPoint
-	(*GetPropertyValuesRequest)(nil),   // 40: shared.insights.v1.GetPropertyValuesRequest
-	(*GetPropertyValuesResponse)(nil),  // 41: shared.insights.v1.GetPropertyValuesResponse
-	nil,                                // 42: shared.insights.v1.TrendSeries.BreakdownEntry
-	nil,                                // 43: shared.insights.v1.FunnelSeries.BreakdownEntry
-	nil,                                // 44: shared.insights.v1.RetentionSeries.BreakdownEntry
-	(v1.LogicalOperator)(0),            // 45: common.v1.LogicalOperator
-	(*durationpb.Duration)(nil),        // 46: google.protobuf.Duration
-	(*v1.TimeRange)(nil),               // 47: common.v1.TimeRange
-	(*timestamppb.Timestamp)(nil),      // 48: google.protobuf.Timestamp
-	(*v1.EventFilter)(nil),             // 49: common.v1.EventFilter
-	(*structpb.Struct)(nil),            // 50: google.protobuf.Struct
-	(*v1.PropertyFilter)(nil),          // 51: common.v1.PropertyFilter
-	(v1.PropertySource)(0),             // 52: common.v1.PropertySource
-	(*v1.GetFilterSchemaRequest)(nil),  // 53: common.v1.GetFilterSchemaRequest
-	(*v1.GetFilterSchemaResponse)(nil), // 54: common.v1.GetFilterSchemaResponse
+	(RetentionMeasure)(0),              // 3: shared.insights.v1.RetentionMeasure
+	(RetentionJoin)(0),                 // 4: shared.insights.v1.RetentionJoin
+	(SessionMetric)(0),                 // 5: shared.insights.v1.SessionMetric
+	(UserFlowQuery_NodeKind)(0),        // 6: shared.insights.v1.UserFlowQuery.NodeKind
+	(UserFlowQuery_GroupBy)(0),         // 7: shared.insights.v1.UserFlowQuery.GroupBy
+	(TopKQuery_Dimension)(0),           // 8: shared.insights.v1.TopKQuery.Dimension
+	(*InsightQuerySpec)(nil),           // 9: shared.insights.v1.InsightQuerySpec
+	(*QueryRequest)(nil),               // 10: shared.insights.v1.QueryRequest
+	(*QueryResponse)(nil),              // 11: shared.insights.v1.QueryResponse
+	(*SegmentUsersRequest)(nil),        // 12: shared.insights.v1.SegmentUsersRequest
+	(*SegmentUsersResponse)(nil),       // 13: shared.insights.v1.SegmentUsersResponse
+	(*RetentionDayRange)(nil),          // 14: shared.insights.v1.RetentionDayRange
+	(*RetentionSpend)(nil),             // 15: shared.insights.v1.RetentionSpend
+	(*SessionQuery)(nil),               // 16: shared.insights.v1.SessionQuery
+	(*UserFlowQuery)(nil),              // 17: shared.insights.v1.UserFlowQuery
+	(*TopKQuery)(nil),                  // 18: shared.insights.v1.TopKQuery
+	(*TopKResult)(nil),                 // 19: shared.insights.v1.TopKResult
+	(*TopKRow)(nil),                    // 20: shared.insights.v1.TopKRow
+	(*MapQuery)(nil),                   // 21: shared.insights.v1.MapQuery
+	(*TopKProfile)(nil),                // 22: shared.insights.v1.TopKProfile
+	(*UserFlowNode)(nil),               // 23: shared.insights.v1.UserFlowNode
+	(*UserFlowLink)(nil),               // 24: shared.insights.v1.UserFlowLink
+	(*UserFlowResult)(nil),             // 25: shared.insights.v1.UserFlowResult
+	(*FilterGroup)(nil),                // 26: shared.insights.v1.FilterGroup
+	(*EventQuery)(nil),                 // 27: shared.insights.v1.EventQuery
+	(*Formula)(nil),                    // 28: shared.insights.v1.Formula
+	(*Breakdown)(nil),                  // 29: shared.insights.v1.Breakdown
+	(*TrendsResult)(nil),               // 30: shared.insights.v1.TrendsResult
+	(*TrendSeries)(nil),                // 31: shared.insights.v1.TrendSeries
+	(*SegmentationResult)(nil),         // 32: shared.insights.v1.SegmentationResult
+	(*SessionStatsResult)(nil),         // 33: shared.insights.v1.SessionStatsResult
+	(*SessionMetricStats)(nil),         // 34: shared.insights.v1.SessionMetricStats
+	(*UsualRangeResult)(nil),           // 35: shared.insights.v1.UsualRangeResult
+	(*UsualRangePoint)(nil),            // 36: shared.insights.v1.UsualRangePoint
+	(*FunnelResult)(nil),               // 37: shared.insights.v1.FunnelResult
+	(*FunnelSeries)(nil),               // 38: shared.insights.v1.FunnelSeries
+	(*DistributionBucket)(nil),         // 39: shared.insights.v1.DistributionBucket
+	(*StepTiming)(nil),                 // 40: shared.insights.v1.StepTiming
+	(*FunnelStep)(nil),                 // 41: shared.insights.v1.FunnelStep
+	(*RetentionResult)(nil),            // 42: shared.insights.v1.RetentionResult
+	(*RetentionSeries)(nil),            // 43: shared.insights.v1.RetentionSeries
+	(*RetentionCohort)(nil),            // 44: shared.insights.v1.RetentionCohort
+	(*RetentionOverall)(nil),           // 45: shared.insights.v1.RetentionOverall
+	(*DataPoint)(nil),                  // 46: shared.insights.v1.DataPoint
+	(*GetPropertyValuesRequest)(nil),   // 47: shared.insights.v1.GetPropertyValuesRequest
+	(*GetPropertyValuesResponse)(nil),  // 48: shared.insights.v1.GetPropertyValuesResponse
+	nil,                                // 49: shared.insights.v1.TrendSeries.BreakdownEntry
+	nil,                                // 50: shared.insights.v1.FunnelSeries.BreakdownEntry
+	nil,                                // 51: shared.insights.v1.RetentionSeries.BreakdownEntry
+	(v1.LogicalOperator)(0),            // 52: common.v1.LogicalOperator
+	(*durationpb.Duration)(nil),        // 53: google.protobuf.Duration
+	(*v1.TimeRange)(nil),               // 54: common.v1.TimeRange
+	(*timestamppb.Timestamp)(nil),      // 55: google.protobuf.Timestamp
+	(*v1.EventFilter)(nil),             // 56: common.v1.EventFilter
+	(*structpb.Struct)(nil),            // 57: google.protobuf.Struct
+	(*v1.PropertyFilter)(nil),          // 58: common.v1.PropertyFilter
+	(v1.PropertySource)(0),             // 59: common.v1.PropertySource
+	(*v1.GetFilterSchemaRequest)(nil),  // 60: common.v1.GetFilterSchemaRequest
+	(*v1.GetFilterSchemaResponse)(nil), // 61: common.v1.GetFilterSchemaResponse
 }
 var file_shared_insights_v1_insights_proto_depIdxs = []int32{
 	0,  // 0: shared.insights.v1.InsightQuerySpec.insight_type:type_name -> shared.insights.v1.InsightType
-	23, // 1: shared.insights.v1.InsightQuerySpec.events:type_name -> shared.insights.v1.EventQuery
-	25, // 2: shared.insights.v1.InsightQuerySpec.breakdowns:type_name -> shared.insights.v1.Breakdown
-	22, // 3: shared.insights.v1.InsightQuerySpec.filter_groups:type_name -> shared.insights.v1.FilterGroup
-	45, // 4: shared.insights.v1.InsightQuerySpec.filter_groups_operator:type_name -> common.v1.LogicalOperator
-	46, // 5: shared.insights.v1.InsightQuerySpec.conversion_window:type_name -> google.protobuf.Duration
-	12, // 6: shared.insights.v1.InsightQuerySpec.session:type_name -> shared.insights.v1.SessionQuery
-	13, // 7: shared.insights.v1.InsightQuerySpec.user_flow:type_name -> shared.insights.v1.UserFlowQuery
-	14, // 8: shared.insights.v1.InsightQuerySpec.top_k:type_name -> shared.insights.v1.TopKQuery
-	17, // 9: shared.insights.v1.InsightQuerySpec.map:type_name -> shared.insights.v1.MapQuery
-	24, // 10: shared.insights.v1.InsightQuerySpec.formulas:type_name -> shared.insights.v1.Formula
-	7,  // 11: shared.insights.v1.QueryRequest.spec:type_name -> shared.insights.v1.InsightQuerySpec
-	47, // 12: shared.insights.v1.QueryRequest.time_range:type_name -> common.v1.TimeRange
-	1,  // 13: shared.insights.v1.QueryRequest.granularity:type_name -> shared.insights.v1.Granularity
-	47, // 14: shared.insights.v1.QueryRequest.comparison_time_range:type_name -> common.v1.TimeRange
-	46, // 15: shared.insights.v1.QueryRequest.max_age:type_name -> google.protobuf.Duration
-	26, // 16: shared.insights.v1.QueryResponse.trends:type_name -> shared.insights.v1.TrendsResult
-	28, // 17: shared.insights.v1.QueryResponse.segmentation:type_name -> shared.insights.v1.SegmentationResult
-	31, // 18: shared.insights.v1.QueryResponse.funnel:type_name -> shared.insights.v1.FunnelResult
-	36, // 19: shared.insights.v1.QueryResponse.retention:type_name -> shared.insights.v1.RetentionResult
-	21, // 20: shared.insights.v1.QueryResponse.user_flow:type_name -> shared.insights.v1.UserFlowResult
-	15, // 21: shared.insights.v1.QueryResponse.top_k:type_name -> shared.insights.v1.TopKResult
-	29, // 22: shared.insights.v1.QueryResponse.session_stats:type_name -> shared.insights.v1.SessionStatsResult
-	48, // 23: shared.insights.v1.QueryResponse.computed_at:type_name -> google.protobuf.Timestamp
-	47, // 24: shared.insights.v1.SegmentUsersRequest.time_range:type_name -> common.v1.TimeRange
-	23, // 25: shared.insights.v1.SegmentUsersRequest.events:type_name -> shared.insights.v1.EventQuery
-	22, // 26: shared.insights.v1.SegmentUsersRequest.filter_groups:type_name -> shared.insights.v1.FilterGroup
-	45, // 27: shared.insights.v1.SegmentUsersRequest.filter_groups_operator:type_name -> common.v1.LogicalOperator
-	3,  // 28: shared.insights.v1.SessionQuery.metric:type_name -> shared.insights.v1.SessionMetric
-	49, // 29: shared.insights.v1.SessionQuery.scope:type_name -> common.v1.EventFilter
-	3,  // 30: shared.insights.v1.SessionQuery.metrics:type_name -> shared.insights.v1.SessionMetric
-	4,  // 31: shared.insights.v1.UserFlowQuery.node_kind:type_name -> shared.insights.v1.UserFlowQuery.NodeKind
-	5,  // 32: shared.insights.v1.UserFlowQuery.group_by:type_name -> shared.insights.v1.UserFlowQuery.GroupBy
-	49, // 33: shared.insights.v1.UserFlowQuery.scope:type_name -> common.v1.EventFilter
-	6,  // 34: shared.insights.v1.TopKQuery.dimension:type_name -> shared.insights.v1.TopKQuery.Dimension
-	49, // 35: shared.insights.v1.TopKQuery.scope:type_name -> common.v1.EventFilter
-	2,  // 36: shared.insights.v1.TopKQuery.metric:type_name -> shared.insights.v1.AggregationType
-	16, // 37: shared.insights.v1.TopKResult.rows:type_name -> shared.insights.v1.TopKRow
-	18, // 38: shared.insights.v1.TopKRow.profile:type_name -> shared.insights.v1.TopKProfile
-	49, // 39: shared.insights.v1.MapQuery.scope:type_name -> common.v1.EventFilter
-	2,  // 40: shared.insights.v1.MapQuery.metric:type_name -> shared.insights.v1.AggregationType
-	50, // 41: shared.insights.v1.TopKProfile.properties:type_name -> google.protobuf.Struct
-	19, // 42: shared.insights.v1.UserFlowResult.nodes:type_name -> shared.insights.v1.UserFlowNode
-	20, // 43: shared.insights.v1.UserFlowResult.links:type_name -> shared.insights.v1.UserFlowLink
-	51, // 44: shared.insights.v1.FilterGroup.filters:type_name -> common.v1.PropertyFilter
-	45, // 45: shared.insights.v1.FilterGroup.operator:type_name -> common.v1.LogicalOperator
-	49, // 46: shared.insights.v1.EventQuery.event:type_name -> common.v1.EventFilter
-	2,  // 47: shared.insights.v1.EventQuery.aggregation:type_name -> shared.insights.v1.AggregationType
-	27, // 48: shared.insights.v1.TrendsResult.series:type_name -> shared.insights.v1.TrendSeries
-	42, // 49: shared.insights.v1.TrendSeries.breakdown:type_name -> shared.insights.v1.TrendSeries.BreakdownEntry
-	39, // 50: shared.insights.v1.TrendSeries.points:type_name -> shared.insights.v1.DataPoint
-	30, // 51: shared.insights.v1.SessionStatsResult.metrics:type_name -> shared.insights.v1.SessionMetricStats
-	3,  // 52: shared.insights.v1.SessionMetricStats.metric:type_name -> shared.insights.v1.SessionMetric
-	39, // 53: shared.insights.v1.SessionMetricStats.points:type_name -> shared.insights.v1.DataPoint
-	32, // 54: shared.insights.v1.FunnelResult.series:type_name -> shared.insights.v1.FunnelSeries
-	43, // 55: shared.insights.v1.FunnelSeries.breakdown:type_name -> shared.insights.v1.FunnelSeries.BreakdownEntry
-	35, // 56: shared.insights.v1.FunnelSeries.steps:type_name -> shared.insights.v1.FunnelStep
-	46, // 57: shared.insights.v1.DistributionBucket.upper_bound:type_name -> google.protobuf.Duration
-	46, // 58: shared.insights.v1.StepTiming.avg:type_name -> google.protobuf.Duration
-	46, // 59: shared.insights.v1.StepTiming.median:type_name -> google.protobuf.Duration
-	46, // 60: shared.insights.v1.StepTiming.p95:type_name -> google.protobuf.Duration
-	33, // 61: shared.insights.v1.StepTiming.distribution:type_name -> shared.insights.v1.DistributionBucket
-	34, // 62: shared.insights.v1.FunnelStep.timing:type_name -> shared.insights.v1.StepTiming
-	37, // 63: shared.insights.v1.RetentionResult.series:type_name -> shared.insights.v1.RetentionSeries
-	44, // 64: shared.insights.v1.RetentionSeries.breakdown:type_name -> shared.insights.v1.RetentionSeries.BreakdownEntry
-	38, // 65: shared.insights.v1.RetentionSeries.cohorts:type_name -> shared.insights.v1.RetentionCohort
-	39, // 66: shared.insights.v1.RetentionCohort.points:type_name -> shared.insights.v1.DataPoint
-	48, // 67: shared.insights.v1.DataPoint.time:type_name -> google.protobuf.Timestamp
-	52, // 68: shared.insights.v1.GetPropertyValuesRequest.source:type_name -> common.v1.PropertySource
-	8,  // 69: shared.insights.v1.InsightsService.Query:input_type -> shared.insights.v1.QueryRequest
-	10, // 70: shared.insights.v1.InsightsService.SegmentUsers:input_type -> shared.insights.v1.SegmentUsersRequest
-	53, // 71: shared.insights.v1.InsightsService.GetFilterSchema:input_type -> common.v1.GetFilterSchemaRequest
-	40, // 72: shared.insights.v1.InsightsService.GetPropertyValues:input_type -> shared.insights.v1.GetPropertyValuesRequest
-	9,  // 73: shared.insights.v1.InsightsService.Query:output_type -> shared.insights.v1.QueryResponse
-	11, // 74: shared.insights.v1.InsightsService.SegmentUsers:output_type -> shared.insights.v1.SegmentUsersResponse
-	54, // 75: shared.insights.v1.InsightsService.GetFilterSchema:output_type -> common.v1.GetFilterSchemaResponse
-	41, // 76: shared.insights.v1.InsightsService.GetPropertyValues:output_type -> shared.insights.v1.GetPropertyValuesResponse
-	73, // [73:77] is the sub-list for method output_type
-	69, // [69:73] is the sub-list for method input_type
-	69, // [69:69] is the sub-list for extension type_name
-	69, // [69:69] is the sub-list for extension extendee
-	0,  // [0:69] is the sub-list for field type_name
+	27, // 1: shared.insights.v1.InsightQuerySpec.events:type_name -> shared.insights.v1.EventQuery
+	29, // 2: shared.insights.v1.InsightQuerySpec.breakdowns:type_name -> shared.insights.v1.Breakdown
+	26, // 3: shared.insights.v1.InsightQuerySpec.filter_groups:type_name -> shared.insights.v1.FilterGroup
+	52, // 4: shared.insights.v1.InsightQuerySpec.filter_groups_operator:type_name -> common.v1.LogicalOperator
+	53, // 5: shared.insights.v1.InsightQuerySpec.conversion_window:type_name -> google.protobuf.Duration
+	16, // 6: shared.insights.v1.InsightQuerySpec.session:type_name -> shared.insights.v1.SessionQuery
+	17, // 7: shared.insights.v1.InsightQuerySpec.user_flow:type_name -> shared.insights.v1.UserFlowQuery
+	18, // 8: shared.insights.v1.InsightQuerySpec.top_k:type_name -> shared.insights.v1.TopKQuery
+	21, // 9: shared.insights.v1.InsightQuerySpec.map:type_name -> shared.insights.v1.MapQuery
+	28, // 10: shared.insights.v1.InsightQuerySpec.formulas:type_name -> shared.insights.v1.Formula
+	3,  // 11: shared.insights.v1.InsightQuerySpec.retention_measure:type_name -> shared.insights.v1.RetentionMeasure
+	15, // 12: shared.insights.v1.InsightQuerySpec.retention_spend:type_name -> shared.insights.v1.RetentionSpend
+	4,  // 13: shared.insights.v1.InsightQuerySpec.retention_join:type_name -> shared.insights.v1.RetentionJoin
+	14, // 14: shared.insights.v1.InsightQuerySpec.retention_day_ranges:type_name -> shared.insights.v1.RetentionDayRange
+	9,  // 15: shared.insights.v1.QueryRequest.spec:type_name -> shared.insights.v1.InsightQuerySpec
+	54, // 16: shared.insights.v1.QueryRequest.time_range:type_name -> common.v1.TimeRange
+	1,  // 17: shared.insights.v1.QueryRequest.granularity:type_name -> shared.insights.v1.Granularity
+	54, // 18: shared.insights.v1.QueryRequest.comparison_time_range:type_name -> common.v1.TimeRange
+	53, // 19: shared.insights.v1.QueryRequest.max_age:type_name -> google.protobuf.Duration
+	30, // 20: shared.insights.v1.QueryResponse.trends:type_name -> shared.insights.v1.TrendsResult
+	32, // 21: shared.insights.v1.QueryResponse.segmentation:type_name -> shared.insights.v1.SegmentationResult
+	37, // 22: shared.insights.v1.QueryResponse.funnel:type_name -> shared.insights.v1.FunnelResult
+	42, // 23: shared.insights.v1.QueryResponse.retention:type_name -> shared.insights.v1.RetentionResult
+	25, // 24: shared.insights.v1.QueryResponse.user_flow:type_name -> shared.insights.v1.UserFlowResult
+	19, // 25: shared.insights.v1.QueryResponse.top_k:type_name -> shared.insights.v1.TopKResult
+	33, // 26: shared.insights.v1.QueryResponse.session_stats:type_name -> shared.insights.v1.SessionStatsResult
+	35, // 27: shared.insights.v1.QueryResponse.usual_range:type_name -> shared.insights.v1.UsualRangeResult
+	55, // 28: shared.insights.v1.QueryResponse.computed_at:type_name -> google.protobuf.Timestamp
+	54, // 29: shared.insights.v1.SegmentUsersRequest.time_range:type_name -> common.v1.TimeRange
+	27, // 30: shared.insights.v1.SegmentUsersRequest.events:type_name -> shared.insights.v1.EventQuery
+	26, // 31: shared.insights.v1.SegmentUsersRequest.filter_groups:type_name -> shared.insights.v1.FilterGroup
+	52, // 32: shared.insights.v1.SegmentUsersRequest.filter_groups_operator:type_name -> common.v1.LogicalOperator
+	56, // 33: shared.insights.v1.RetentionSpend.event:type_name -> common.v1.EventFilter
+	5,  // 34: shared.insights.v1.SessionQuery.metric:type_name -> shared.insights.v1.SessionMetric
+	56, // 35: shared.insights.v1.SessionQuery.scope:type_name -> common.v1.EventFilter
+	5,  // 36: shared.insights.v1.SessionQuery.metrics:type_name -> shared.insights.v1.SessionMetric
+	6,  // 37: shared.insights.v1.UserFlowQuery.node_kind:type_name -> shared.insights.v1.UserFlowQuery.NodeKind
+	7,  // 38: shared.insights.v1.UserFlowQuery.group_by:type_name -> shared.insights.v1.UserFlowQuery.GroupBy
+	56, // 39: shared.insights.v1.UserFlowQuery.scope:type_name -> common.v1.EventFilter
+	8,  // 40: shared.insights.v1.TopKQuery.dimension:type_name -> shared.insights.v1.TopKQuery.Dimension
+	56, // 41: shared.insights.v1.TopKQuery.scope:type_name -> common.v1.EventFilter
+	2,  // 42: shared.insights.v1.TopKQuery.metric:type_name -> shared.insights.v1.AggregationType
+	20, // 43: shared.insights.v1.TopKResult.rows:type_name -> shared.insights.v1.TopKRow
+	22, // 44: shared.insights.v1.TopKRow.profile:type_name -> shared.insights.v1.TopKProfile
+	56, // 45: shared.insights.v1.MapQuery.scope:type_name -> common.v1.EventFilter
+	2,  // 46: shared.insights.v1.MapQuery.metric:type_name -> shared.insights.v1.AggregationType
+	57, // 47: shared.insights.v1.TopKProfile.properties:type_name -> google.protobuf.Struct
+	23, // 48: shared.insights.v1.UserFlowResult.nodes:type_name -> shared.insights.v1.UserFlowNode
+	24, // 49: shared.insights.v1.UserFlowResult.links:type_name -> shared.insights.v1.UserFlowLink
+	58, // 50: shared.insights.v1.FilterGroup.filters:type_name -> common.v1.PropertyFilter
+	52, // 51: shared.insights.v1.FilterGroup.operator:type_name -> common.v1.LogicalOperator
+	56, // 52: shared.insights.v1.EventQuery.event:type_name -> common.v1.EventFilter
+	2,  // 53: shared.insights.v1.EventQuery.aggregation:type_name -> shared.insights.v1.AggregationType
+	31, // 54: shared.insights.v1.TrendsResult.series:type_name -> shared.insights.v1.TrendSeries
+	49, // 55: shared.insights.v1.TrendSeries.breakdown:type_name -> shared.insights.v1.TrendSeries.BreakdownEntry
+	46, // 56: shared.insights.v1.TrendSeries.points:type_name -> shared.insights.v1.DataPoint
+	34, // 57: shared.insights.v1.SessionStatsResult.metrics:type_name -> shared.insights.v1.SessionMetricStats
+	5,  // 58: shared.insights.v1.SessionMetricStats.metric:type_name -> shared.insights.v1.SessionMetric
+	46, // 59: shared.insights.v1.SessionMetricStats.points:type_name -> shared.insights.v1.DataPoint
+	36, // 60: shared.insights.v1.UsualRangeResult.points:type_name -> shared.insights.v1.UsualRangePoint
+	55, // 61: shared.insights.v1.UsualRangePoint.time:type_name -> google.protobuf.Timestamp
+	38, // 62: shared.insights.v1.FunnelResult.series:type_name -> shared.insights.v1.FunnelSeries
+	50, // 63: shared.insights.v1.FunnelSeries.breakdown:type_name -> shared.insights.v1.FunnelSeries.BreakdownEntry
+	41, // 64: shared.insights.v1.FunnelSeries.steps:type_name -> shared.insights.v1.FunnelStep
+	53, // 65: shared.insights.v1.DistributionBucket.upper_bound:type_name -> google.protobuf.Duration
+	53, // 66: shared.insights.v1.StepTiming.avg:type_name -> google.protobuf.Duration
+	53, // 67: shared.insights.v1.StepTiming.median:type_name -> google.protobuf.Duration
+	53, // 68: shared.insights.v1.StepTiming.p95:type_name -> google.protobuf.Duration
+	39, // 69: shared.insights.v1.StepTiming.distribution:type_name -> shared.insights.v1.DistributionBucket
+	40, // 70: shared.insights.v1.FunnelStep.timing:type_name -> shared.insights.v1.StepTiming
+	43, // 71: shared.insights.v1.RetentionResult.series:type_name -> shared.insights.v1.RetentionSeries
+	45, // 72: shared.insights.v1.RetentionResult.overall:type_name -> shared.insights.v1.RetentionOverall
+	51, // 73: shared.insights.v1.RetentionSeries.breakdown:type_name -> shared.insights.v1.RetentionSeries.BreakdownEntry
+	44, // 74: shared.insights.v1.RetentionSeries.cohorts:type_name -> shared.insights.v1.RetentionCohort
+	45, // 75: shared.insights.v1.RetentionSeries.overall:type_name -> shared.insights.v1.RetentionOverall
+	46, // 76: shared.insights.v1.RetentionCohort.points:type_name -> shared.insights.v1.DataPoint
+	55, // 77: shared.insights.v1.DataPoint.time:type_name -> google.protobuf.Timestamp
+	59, // 78: shared.insights.v1.GetPropertyValuesRequest.source:type_name -> common.v1.PropertySource
+	10, // 79: shared.insights.v1.InsightsService.Query:input_type -> shared.insights.v1.QueryRequest
+	12, // 80: shared.insights.v1.InsightsService.SegmentUsers:input_type -> shared.insights.v1.SegmentUsersRequest
+	60, // 81: shared.insights.v1.InsightsService.GetFilterSchema:input_type -> common.v1.GetFilterSchemaRequest
+	47, // 82: shared.insights.v1.InsightsService.GetPropertyValues:input_type -> shared.insights.v1.GetPropertyValuesRequest
+	11, // 83: shared.insights.v1.InsightsService.Query:output_type -> shared.insights.v1.QueryResponse
+	13, // 84: shared.insights.v1.InsightsService.SegmentUsers:output_type -> shared.insights.v1.SegmentUsersResponse
+	61, // 85: shared.insights.v1.InsightsService.GetFilterSchema:output_type -> common.v1.GetFilterSchemaResponse
+	48, // 86: shared.insights.v1.InsightsService.GetPropertyValues:output_type -> shared.insights.v1.GetPropertyValuesResponse
+	83, // [83:87] is the sub-list for method output_type
+	79, // [79:83] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_shared_insights_v1_insights_proto_init() }
@@ -5974,14 +7290,15 @@ func file_shared_insights_v1_insights_proto_init() {
 		(*queryResponse_UserFlow)(nil),
 		(*queryResponse_TopK)(nil),
 		(*queryResponse_SessionStats)(nil),
+		(*queryResponse_UsualRange)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_shared_insights_v1_insights_proto_rawDesc), len(file_shared_insights_v1_insights_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   38,
+			NumEnums:      9,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
