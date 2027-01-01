@@ -45,64 +45,53 @@ const (
 	// InsightsServiceGetPropertyValuesProcedure is the fully-qualified name of the InsightsService's
 	// GetPropertyValues RPC.
 	InsightsServiceGetPropertyValuesProcedure = "/shared.insights.v1.InsightsService/GetPropertyValues"
+	// InsightsServiceGetGuideProcedure is the fully-qualified name of the InsightsService's GetGuide
+	// RPC.
+	InsightsServiceGetGuideProcedure = "/shared.insights.v1.InsightsService/GetGuide"
 )
 
 // InsightsServiceClient is a client for the shared.insights.v1.InsightsService service.
 type InsightsServiceClient interface {
-	// Query runs one insight over the project's events. spec.insight_type chooses it: trends,
-	// segmentation, funnel, retention, user flow (Sankey), top-K, map (a metric per country,
-	// as top_k rows keyed by ISO alpha-2), session stats, usual range, how often, and weekday
-	// and hour.
-	// Map, user flow and top-K take spec.map (it may be empty), spec.user_flow and
-	// spec.top_k, and no events or breakdowns. Session insights (trends, segmentation or
-	// usual range with spec.session.metric, or session stats) take no events either, and only
-	// trends takes breakdowns: SESSION_METRIC_ENTRY and EXIT need exactly one.
-	// Per-granularity range caps apply. Leave max_age out for live numbers: with it, the
-	// answer can come from an earlier run, at computed_at.
-	// A segmentation is one number over all its events, by the first one's aggregation: ask
-	// for each on its own to tell them apart.
-	// Traffic tagged as a bot and crawler_request events are excluded unless
-	// spec.include_bots is true.
-	// Session stats returns several session metrics at once: set spec.session.metrics to any
-	// but ENTRY and EXIT. Each has its total over time_range and its points per bucket,
-	// leaving out buckets with no session (for totals alone, take a coarse granularity). With
-	// comparison_time_range, an earlier period, it has comparison_total too. A session counts
-	// in the bucket and period it started in.
-	// Usual range tells whether a count is normal for the time of day, such as today's
-	// visitors so far. Set one event with UNIQUE_USERS or TOTAL, or spec.session.metric to
-	// SESSIONS, with GRANULARITY_HOUR and a time_range of at most 25 hours. total is the
-	// count over time_range, usual_total the median of the same count on similar past days,
-	// and points are each hour's lowest and highest on them. With too little history or under
-	// about 500 visitors a day, usual_total and points are absent: nothing can be said then.
-	// How often spreads the people who did one event over how many times each did it, or with
-	// SUM over what its aggregation_property adds up to for each. Weekday and hour averages
-	// one event's TOTAL or UNIQUE_USERS for each hour of the week; weekday 1 is Monday. Both
-	// take no breakdowns and ignore granularity, so send GRANULARITY_DAY.
-	// Retention groups people by when they first did the first event in time_range. If they
-	// can have done it before, as with app opens, retention_join RETENTION_JOIN_FIRST_EVER
-	// leaves out those who did. A cohort's points are the percentage that did the second
-	// event in each bucket of time_range; a missing one is 0. Every other
-	// spec.retention_measure answers in values and goes on past time_range: values[n] is for
-	// the end of the n-th bucket after their own, up to 48 hours, 90 days, 52 weeks or 24
-	// months. By day, values[6] covers 7 days. A bucket that isn't over has no value, and
-	// overall leaves out cohorts without one, so it can fall. filter_groups and breakdowns
-	// then go by the first event.
-	// PER_PERSON is what they have done by then: what they paid (lifetime value, LTV) if the
-	// second event has AGGREGATION_TYPE_SUM and an aggregation_property, how often with
-	// TOTAL, or the percentage who did it with UNIQUE_USERS. TOTAL doesn't divide it, and
-	// PER_CONVERTED_PERSON divides by those who did it by then. RETURN_ON_SPEND (ROAS) is the
-	// sum as a percentage of what retention_spend, such as an ad_spend event's amount, adds
-	// up for the same bucket and breakdown values: without spend there is no value.
-	// CAME_BACK_ON_OR_AFTER is the percentage that did it in the n-th bucket or later.
-	// retention_rolling_days counts 24-hour days since each person joined. With
-	// retention_day_ranges, values[i] is for the i-th range alone, such as days 1 to 3. With
-	// either, CAME_BACK has values.
-	// values get long: past 30 days or with breakdowns, ask by week or month.
-	// In trends, a series' event_index is its event's index in spec.events. With several
-	// events and a breakdown, every event keeps the values the first one counts most and adds
-	// the rest under "$others", so put first the event whose top values matter: one without
-	// data puts all of them there.
-	// Call get_insights_filter_schema first for the valid event kinds and property keys.
+	// Query runs one insight over the project's events, by spec.insight_type. Before your
+	// first query of a type, read get_insights_guide for it: it says how to ask and how to
+	// read the answer.
+	//
+	// - INSIGHT_TYPE_TRENDS: how often something happens, how many people do it, what a
+	//   property of it adds up to, or a session metric, over time and by property values.
+	// - INSIGHT_TYPE_SEGMENTATION: any of these as one number for all of time_range.
+	// - INSIGHT_TYPE_FUNNEL: how many people go from one event to the next, where they stop,
+	//   and how that conversion rate changes over time.
+	// - INSIGHT_TYPE_RETENTION: who comes back after joining, or what they have paid since:
+	//   lifetime value (LTV) and return on ad spend (ROAS).
+	// - INSIGHT_TYPE_NEW_AND_LOST: how many people are new, came back, stayed or were lost
+	//   in each day, week or month.
+	// - INSIGHT_TYPE_USER_FLOW: what people do step by step (a Sankey): from the start of a
+	//   session, after an event, before one, or between two.
+	// - INSIGHT_TYPE_TOP_K: the most common values of a property, the events that happen
+	//   most, or the most active people.
+	// - INSIGHT_TYPE_MAP: a number for each country.
+	// - INSIGHT_TYPE_SESSION_STATS: how many sessions, how long, their bounce rate and their
+	//   events, all at once and beside an earlier period.
+	// - INSIGHT_TYPE_USUAL_RANGE: whether a count is normal for the time of day, such as
+	//   today's visitors so far.
+	// - INSIGHT_TYPE_HOW_OFTEN: how many times each person did something, or how much each
+	//   paid.
+	// - INSIGHT_TYPE_WEEKDAY_HOUR: in which hours of the week something happens.
+	//
+	// Call get_insights_filter_schema first for valid event kinds and property keys.
+	// Days, weeks (from Monday) and months begin at midnight by the project's time_zone,
+	// which list_projects has. So give time_range in it, such as from
+	// 2026-11-01T00:00:00+01:00 to 2026-12-01T00:00:00+01:00 for all of November. Its end
+	// isn't included.
+	// Every type needs a granularity, and each allows a longest time_range:
+	// GRANULARITY_MINUTE 6 hours, HOUR 14 days, DAY 365 days, WEEK 1461 days and MONTH 3652
+	// days.
+	// Bot traffic and crawler_request events are excluded unless spec.include_bots is true.
+	// Visitors who refuse cookies get a new id every day, so counts of people leave them out
+	// unless spec.include_cookieless is true. Counts of events and sessions have them.
+	// Leave max_age out for live numbers: with it, the answer can be from an earlier run, at
+	// computed_at.
+	// Link the numbers you give to chart_url, if set: it opens the same chart in pug.
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// SegmentUsers returns a paginated page of the distinct ids of the users who
 	// performed a given set of events (with optional filters) in a time range: the
@@ -110,16 +99,14 @@ type InsightsServiceClient interface {
 	// drill-down insight is still WIP; see toolPolicy in
 	// internal/app/server/mcp/rename.go.
 	SegmentUsers(context.Context, *connect.Request[v1.SegmentUsersRequest]) (*connect.Response[v1.SegmentUsersResponse], error)
-	// GetFilterSchema lists the event kinds and the property keys/types available to
-	// filter and break down by. Call it before query_insights so that filters and
-	// breakdowns reference keys that actually exist in this project.
-	//
-	// profile_property_keys are what the project knows about people, such as their
-	// plan. They work in filters only, with source PROPERTY_SOURCE_PROFILE, never in
-	// breakdowns or metrics. FILTER_OPERATOR_NOT_EQUALS, NOT_CONTAINS, NOT_IN and
-	// IS_NOT_SET also match everybody the property isn't known for, visitors without a
-	// profile included. Add an IS_SET filter to leave them out. An empty string among
-	// the values of IN or NOT_IN stands for them.
+	// GetFilterSchema lists the event kinds and the property keys/types available to filter
+	// and break down by. Call it before query_insights so that filters and breakdowns
+	// reference keys that actually exist in this project. profile_property_keys are what the
+	// project knows about people, such as their plan. They work in filters only, with source
+	// PROPERTY_SOURCE_PROFILE, never in breakdowns or metrics. FILTER_OPERATOR_NOT_EQUALS,
+	// NOT_CONTAINS, NOT_IN and IS_NOT_SET also match everybody the property isn't known for,
+	// visitors without a profile included. Add an IS_SET filter to leave them out. An empty
+	// string among the values of IN or NOT_IN stands for them.
 	//
 	// On crawler_request events, $bot_reason names the crawler, $crawler_category is
 	// answers, search, training, seo or other, $crawler_company is absent for most search
@@ -127,31 +114,15 @@ type InsightsServiceClient interface {
 	// operator's published ranges) or unchecked (no ranges or no usable IP to check).
 	//
 	// Amounts are added up as they are, since pug converts no currencies. When an event has
-	// a currency property, filter on one, spelled as the events have it: retention lists the
-	// codes it found as currency_codes, in upper case.
-	// For return on ad spend, look for an event the project sends with what it spent, and for
-	// the property that names the campaign in it. Pug's own is ad_spend, with amount, currency,
-	// source, medium, campaign, term and content. retention_spend.breakdown_properties needs
-	// one of them for each breakdown, such as campaign for $utmCampaign. filter_groups don't
-	// apply to the spend: with a filter on $country, one country's revenue is divided by what
-	// was spent on all of them. If the spend has such a property too, filter
-	// retention_spend.event by it, and otherwise say that the value reads too low.
-	// Web events have $utmCampaign only while the page's address does, so most sign-ups have
-	// none. Then start from page_view with RETENTION_JOIN_FIRST_EVER, and new visitors join by
-	// the campaign of their first visit. pug's app SDKs send no $utmCampaign.
-	// What an app earned by showing somebody ads is the amount of ad_impression, pug's own
-	// event for it. Lifetime value is then that and what they paid, added up.
+	// a currency property, filter on one, spelled as the events have it.
 	//
-	// For what is typical of a property's values, trends and segmentation take
-	// AGGREGATION_TYPE_PERCENTILE (with percentile 50, the median), TRIMMED_AVG (the average
-	// without the lowest and the highest 5%), MODE (the most common value) and STDDEV, all of
-	// numbers. DISTINCT is how many different values there are, texts included. With these five,
-	// and with an average or a rate of sessions, each series of a trend has total, the number over
-	// all of time_range. Take it from there: it can't be made from the points, since a median of
-	// medians is no median.
-	//
-	// The filter-schema concept is service-agnostic; both shared.insights and
-	// shared.activity expose the same shape via common.v1.
+	// On web events, $channel, $referrerDomain and the $utm properties are about the page an
+	// event happened on. So on many sites only the first page of a visit says where somebody
+	// came from, and most sign-ups have no $utmCampaign. pug's app SDKs send none at all.
+	// To count what the sessions from one place did, such as the sign-ups of those from
+	// google.com, filter in filter_groups with source PROPERTY_SOURCE_SESSION_ENTRY. With
+	// $pathname that is the page a session began on, and with PROPERTY_SOURCE_SESSION_EXIT the
+	// one it ended on.
 	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
@@ -160,6 +131,9 @@ type InsightsServiceClient interface {
 	// (e.g. the countries seen for "$country") so filters and breakdowns can be
 	// populated with real values before running query_insights.
 	GetPropertyValues(context.Context, *connect.Request[v1.GetPropertyValuesRequest]) (*connect.Response[v1.GetPropertyValuesResponse], error)
+	// GetGuide says how to ask query_insights for one type of insight and how to read its
+	// answer. Read it before your first query of a type.
+	GetGuide(context.Context, *connect.Request[v1.GetGuideRequest]) (*connect.Response[v1.GetGuideResponse], error)
 }
 
 // NewInsightsServiceClient constructs a client for the shared.insights.v1.InsightsService service.
@@ -197,6 +171,12 @@ func NewInsightsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(insightsServiceMethods.ByName("GetPropertyValues")),
 			connect.WithClientOptions(opts...),
 		),
+		getGuide: connect.NewClient[v1.GetGuideRequest, v1.GetGuideResponse](
+			httpClient,
+			baseURL+InsightsServiceGetGuideProcedure,
+			connect.WithSchema(insightsServiceMethods.ByName("GetGuide")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -206,6 +186,7 @@ type insightsServiceClient struct {
 	segmentUsers      *connect.Client[v1.SegmentUsersRequest, v1.SegmentUsersResponse]
 	getFilterSchema   *connect.Client[v11.GetFilterSchemaRequest, v11.GetFilterSchemaResponse]
 	getPropertyValues *connect.Client[v1.GetPropertyValuesRequest, v1.GetPropertyValuesResponse]
+	getGuide          *connect.Client[v1.GetGuideRequest, v1.GetGuideResponse]
 }
 
 // Query calls shared.insights.v1.InsightsService.Query.
@@ -228,62 +209,53 @@ func (c *insightsServiceClient) GetPropertyValues(ctx context.Context, req *conn
 	return c.getPropertyValues.CallUnary(ctx, req)
 }
 
+// GetGuide calls shared.insights.v1.InsightsService.GetGuide.
+func (c *insightsServiceClient) GetGuide(ctx context.Context, req *connect.Request[v1.GetGuideRequest]) (*connect.Response[v1.GetGuideResponse], error) {
+	return c.getGuide.CallUnary(ctx, req)
+}
+
 // InsightsServiceHandler is an implementation of the shared.insights.v1.InsightsService service.
 type InsightsServiceHandler interface {
-	// Query runs one insight over the project's events. spec.insight_type chooses it: trends,
-	// segmentation, funnel, retention, user flow (Sankey), top-K, map (a metric per country,
-	// as top_k rows keyed by ISO alpha-2), session stats, usual range, how often, and weekday
-	// and hour.
-	// Map, user flow and top-K take spec.map (it may be empty), spec.user_flow and
-	// spec.top_k, and no events or breakdowns. Session insights (trends, segmentation or
-	// usual range with spec.session.metric, or session stats) take no events either, and only
-	// trends takes breakdowns: SESSION_METRIC_ENTRY and EXIT need exactly one.
-	// Per-granularity range caps apply. Leave max_age out for live numbers: with it, the
-	// answer can come from an earlier run, at computed_at.
-	// A segmentation is one number over all its events, by the first one's aggregation: ask
-	// for each on its own to tell them apart.
-	// Traffic tagged as a bot and crawler_request events are excluded unless
-	// spec.include_bots is true.
-	// Session stats returns several session metrics at once: set spec.session.metrics to any
-	// but ENTRY and EXIT. Each has its total over time_range and its points per bucket,
-	// leaving out buckets with no session (for totals alone, take a coarse granularity). With
-	// comparison_time_range, an earlier period, it has comparison_total too. A session counts
-	// in the bucket and period it started in.
-	// Usual range tells whether a count is normal for the time of day, such as today's
-	// visitors so far. Set one event with UNIQUE_USERS or TOTAL, or spec.session.metric to
-	// SESSIONS, with GRANULARITY_HOUR and a time_range of at most 25 hours. total is the
-	// count over time_range, usual_total the median of the same count on similar past days,
-	// and points are each hour's lowest and highest on them. With too little history or under
-	// about 500 visitors a day, usual_total and points are absent: nothing can be said then.
-	// How often spreads the people who did one event over how many times each did it, or with
-	// SUM over what its aggregation_property adds up to for each. Weekday and hour averages
-	// one event's TOTAL or UNIQUE_USERS for each hour of the week; weekday 1 is Monday. Both
-	// take no breakdowns and ignore granularity, so send GRANULARITY_DAY.
-	// Retention groups people by when they first did the first event in time_range. If they
-	// can have done it before, as with app opens, retention_join RETENTION_JOIN_FIRST_EVER
-	// leaves out those who did. A cohort's points are the percentage that did the second
-	// event in each bucket of time_range; a missing one is 0. Every other
-	// spec.retention_measure answers in values and goes on past time_range: values[n] is for
-	// the end of the n-th bucket after their own, up to 48 hours, 90 days, 52 weeks or 24
-	// months. By day, values[6] covers 7 days. A bucket that isn't over has no value, and
-	// overall leaves out cohorts without one, so it can fall. filter_groups and breakdowns
-	// then go by the first event.
-	// PER_PERSON is what they have done by then: what they paid (lifetime value, LTV) if the
-	// second event has AGGREGATION_TYPE_SUM and an aggregation_property, how often with
-	// TOTAL, or the percentage who did it with UNIQUE_USERS. TOTAL doesn't divide it, and
-	// PER_CONVERTED_PERSON divides by those who did it by then. RETURN_ON_SPEND (ROAS) is the
-	// sum as a percentage of what retention_spend, such as an ad_spend event's amount, adds
-	// up for the same bucket and breakdown values: without spend there is no value.
-	// CAME_BACK_ON_OR_AFTER is the percentage that did it in the n-th bucket or later.
-	// retention_rolling_days counts 24-hour days since each person joined. With
-	// retention_day_ranges, values[i] is for the i-th range alone, such as days 1 to 3. With
-	// either, CAME_BACK has values.
-	// values get long: past 30 days or with breakdowns, ask by week or month.
-	// In trends, a series' event_index is its event's index in spec.events. With several
-	// events and a breakdown, every event keeps the values the first one counts most and adds
-	// the rest under "$others", so put first the event whose top values matter: one without
-	// data puts all of them there.
-	// Call get_insights_filter_schema first for the valid event kinds and property keys.
+	// Query runs one insight over the project's events, by spec.insight_type. Before your
+	// first query of a type, read get_insights_guide for it: it says how to ask and how to
+	// read the answer.
+	//
+	// - INSIGHT_TYPE_TRENDS: how often something happens, how many people do it, what a
+	//   property of it adds up to, or a session metric, over time and by property values.
+	// - INSIGHT_TYPE_SEGMENTATION: any of these as one number for all of time_range.
+	// - INSIGHT_TYPE_FUNNEL: how many people go from one event to the next, where they stop,
+	//   and how that conversion rate changes over time.
+	// - INSIGHT_TYPE_RETENTION: who comes back after joining, or what they have paid since:
+	//   lifetime value (LTV) and return on ad spend (ROAS).
+	// - INSIGHT_TYPE_NEW_AND_LOST: how many people are new, came back, stayed or were lost
+	//   in each day, week or month.
+	// - INSIGHT_TYPE_USER_FLOW: what people do step by step (a Sankey): from the start of a
+	//   session, after an event, before one, or between two.
+	// - INSIGHT_TYPE_TOP_K: the most common values of a property, the events that happen
+	//   most, or the most active people.
+	// - INSIGHT_TYPE_MAP: a number for each country.
+	// - INSIGHT_TYPE_SESSION_STATS: how many sessions, how long, their bounce rate and their
+	//   events, all at once and beside an earlier period.
+	// - INSIGHT_TYPE_USUAL_RANGE: whether a count is normal for the time of day, such as
+	//   today's visitors so far.
+	// - INSIGHT_TYPE_HOW_OFTEN: how many times each person did something, or how much each
+	//   paid.
+	// - INSIGHT_TYPE_WEEKDAY_HOUR: in which hours of the week something happens.
+	//
+	// Call get_insights_filter_schema first for valid event kinds and property keys.
+	// Days, weeks (from Monday) and months begin at midnight by the project's time_zone,
+	// which list_projects has. So give time_range in it, such as from
+	// 2026-11-01T00:00:00+01:00 to 2026-12-01T00:00:00+01:00 for all of November. Its end
+	// isn't included.
+	// Every type needs a granularity, and each allows a longest time_range:
+	// GRANULARITY_MINUTE 6 hours, HOUR 14 days, DAY 365 days, WEEK 1461 days and MONTH 3652
+	// days.
+	// Bot traffic and crawler_request events are excluded unless spec.include_bots is true.
+	// Visitors who refuse cookies get a new id every day, so counts of people leave them out
+	// unless spec.include_cookieless is true. Counts of events and sessions have them.
+	// Leave max_age out for live numbers: with it, the answer can be from an earlier run, at
+	// computed_at.
+	// Link the numbers you give to chart_url, if set: it opens the same chart in pug.
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// SegmentUsers returns a paginated page of the distinct ids of the users who
 	// performed a given set of events (with optional filters) in a time range: the
@@ -291,16 +263,14 @@ type InsightsServiceHandler interface {
 	// drill-down insight is still WIP; see toolPolicy in
 	// internal/app/server/mcp/rename.go.
 	SegmentUsers(context.Context, *connect.Request[v1.SegmentUsersRequest]) (*connect.Response[v1.SegmentUsersResponse], error)
-	// GetFilterSchema lists the event kinds and the property keys/types available to
-	// filter and break down by. Call it before query_insights so that filters and
-	// breakdowns reference keys that actually exist in this project.
-	//
-	// profile_property_keys are what the project knows about people, such as their
-	// plan. They work in filters only, with source PROPERTY_SOURCE_PROFILE, never in
-	// breakdowns or metrics. FILTER_OPERATOR_NOT_EQUALS, NOT_CONTAINS, NOT_IN and
-	// IS_NOT_SET also match everybody the property isn't known for, visitors without a
-	// profile included. Add an IS_SET filter to leave them out. An empty string among
-	// the values of IN or NOT_IN stands for them.
+	// GetFilterSchema lists the event kinds and the property keys/types available to filter
+	// and break down by. Call it before query_insights so that filters and breakdowns
+	// reference keys that actually exist in this project. profile_property_keys are what the
+	// project knows about people, such as their plan. They work in filters only, with source
+	// PROPERTY_SOURCE_PROFILE, never in breakdowns or metrics. FILTER_OPERATOR_NOT_EQUALS,
+	// NOT_CONTAINS, NOT_IN and IS_NOT_SET also match everybody the property isn't known for,
+	// visitors without a profile included. Add an IS_SET filter to leave them out. An empty
+	// string among the values of IN or NOT_IN stands for them.
 	//
 	// On crawler_request events, $bot_reason names the crawler, $crawler_category is
 	// answers, search, training, seo or other, $crawler_company is absent for most search
@@ -308,31 +278,15 @@ type InsightsServiceHandler interface {
 	// operator's published ranges) or unchecked (no ranges or no usable IP to check).
 	//
 	// Amounts are added up as they are, since pug converts no currencies. When an event has
-	// a currency property, filter on one, spelled as the events have it: retention lists the
-	// codes it found as currency_codes, in upper case.
-	// For return on ad spend, look for an event the project sends with what it spent, and for
-	// the property that names the campaign in it. Pug's own is ad_spend, with amount, currency,
-	// source, medium, campaign, term and content. retention_spend.breakdown_properties needs
-	// one of them for each breakdown, such as campaign for $utmCampaign. filter_groups don't
-	// apply to the spend: with a filter on $country, one country's revenue is divided by what
-	// was spent on all of them. If the spend has such a property too, filter
-	// retention_spend.event by it, and otherwise say that the value reads too low.
-	// Web events have $utmCampaign only while the page's address does, so most sign-ups have
-	// none. Then start from page_view with RETENTION_JOIN_FIRST_EVER, and new visitors join by
-	// the campaign of their first visit. pug's app SDKs send no $utmCampaign.
-	// What an app earned by showing somebody ads is the amount of ad_impression, pug's own
-	// event for it. Lifetime value is then that and what they paid, added up.
+	// a currency property, filter on one, spelled as the events have it.
 	//
-	// For what is typical of a property's values, trends and segmentation take
-	// AGGREGATION_TYPE_PERCENTILE (with percentile 50, the median), TRIMMED_AVG (the average
-	// without the lowest and the highest 5%), MODE (the most common value) and STDDEV, all of
-	// numbers. DISTINCT is how many different values there are, texts included. With these five,
-	// and with an average or a rate of sessions, each series of a trend has total, the number over
-	// all of time_range. Take it from there: it can't be made from the points, since a median of
-	// medians is no median.
-	//
-	// The filter-schema concept is service-agnostic; both shared.insights and
-	// shared.activity expose the same shape via common.v1.
+	// On web events, $channel, $referrerDomain and the $utm properties are about the page an
+	// event happened on. So on many sites only the first page of a visit says where somebody
+	// came from, and most sign-ups have no $utmCampaign. pug's app SDKs send none at all.
+	// To count what the sessions from one place did, such as the sign-ups of those from
+	// google.com, filter in filter_groups with source PROPERTY_SOURCE_SESSION_ENTRY. With
+	// $pathname that is the page a session began on, and with PROPERTY_SOURCE_SESSION_EXIT the
+	// one it ended on.
 	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
@@ -341,6 +295,9 @@ type InsightsServiceHandler interface {
 	// (e.g. the countries seen for "$country") so filters and breakdowns can be
 	// populated with real values before running query_insights.
 	GetPropertyValues(context.Context, *connect.Request[v1.GetPropertyValuesRequest]) (*connect.Response[v1.GetPropertyValuesResponse], error)
+	// GetGuide says how to ask query_insights for one type of insight and how to read its
+	// answer. Read it before your first query of a type.
+	GetGuide(context.Context, *connect.Request[v1.GetGuideRequest]) (*connect.Response[v1.GetGuideResponse], error)
 }
 
 // NewInsightsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -374,6 +331,12 @@ func NewInsightsServiceHandler(svc InsightsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(insightsServiceMethods.ByName("GetPropertyValues")),
 		connect.WithHandlerOptions(opts...),
 	)
+	insightsServiceGetGuideHandler := connect.NewUnaryHandler(
+		InsightsServiceGetGuideProcedure,
+		svc.GetGuide,
+		connect.WithSchema(insightsServiceMethods.ByName("GetGuide")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/shared.insights.v1.InsightsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InsightsServiceQueryProcedure:
@@ -384,6 +347,8 @@ func NewInsightsServiceHandler(svc InsightsServiceHandler, opts ...connect.Handl
 			insightsServiceGetFilterSchemaHandler.ServeHTTP(w, r)
 		case InsightsServiceGetPropertyValuesProcedure:
 			insightsServiceGetPropertyValuesHandler.ServeHTTP(w, r)
+		case InsightsServiceGetGuideProcedure:
+			insightsServiceGetGuideHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -407,4 +372,8 @@ func (UnimplementedInsightsServiceHandler) GetFilterSchema(context.Context, *con
 
 func (UnimplementedInsightsServiceHandler) GetPropertyValues(context.Context, *connect.Request[v1.GetPropertyValuesRequest]) (*connect.Response[v1.GetPropertyValuesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("shared.insights.v1.InsightsService.GetPropertyValues is not implemented"))
+}
+
+func (UnimplementedInsightsServiceHandler) GetGuide(context.Context, *connect.Request[v1.GetGuideRequest]) (*connect.Response[v1.GetGuideResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("shared.insights.v1.InsightsService.GetGuide is not implemented"))
 }
