@@ -184,6 +184,11 @@ type Kind string
 // keyed by the fields' JSON names ("productId"; "product_id" logs a warning), and other keys
 // ride along as custom properties. Any other kind is a custom event with free-form properties.
 // [Client.TrackWellKnown] takes the typed schema instead.
+//
+// Bool("$passive", true) marks an event that comes while the person isn't there, such as a
+// nightly sync that finishes: it counts neither as a visit nor for when they were last seen. Pug
+// knows which well-known events are like this, such as "payment_failed"; false makes one of them
+// count. Any other property whose name starts with "$" is dropped with a warning.
 func (c *Client) Track(distinctID string, kind Kind, opts ...TrackOption) {
 	defer c.recoverPanic("Track", "kind", string(kind))
 	if !c.accept(distinctID, string(kind)) {

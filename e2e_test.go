@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	commoneventsv1 "github.com/pug-sh/sdk-go/gen/common/events/v1"
 	commonv1 "github.com/pug-sh/sdk-go/gen/common/v1"
 	eventsv1 "github.com/pug-sh/sdk-go/gen/sdk/events/v1"
 	"github.com/pug-sh/sdk-go/gen/sdk/events/v1/eventsv1connect"
@@ -240,6 +243,38 @@ func TestE2EDurationsGoOutAsDurations(t *testing.T) {
 		}
 		if d := got.GetDurationValue(); d == nil || d.AsDuration() != want {
 			t.Errorf("%s = %v, want the duration %v", key, got, want)
+		}
+	}
+}
+
+func TestE2EPassiveGoesOutAsAnAutoProperty(t *testing.T) {
+	srv := &pugServer{}
+	c, l := startServer(t, srv, Options{})
+	typed := commoneventsv1.PurchaseProperties_builder{Amount: proto.Float64(5)}.Build()
+	c.Track("user_42", "sync_done", Bool("$passive", true), String("plan", "pro"))
+	c.Track("user_42", "purchase", Properties{"amount": 5, "$passive": false})
+	c.TrackWellKnown("user_42", typed, Bool("$passive", true))
+	c.Track("user_42", "my.custom", String("$passive", "yes"), String("$plan", "pro"), String("plan", "pro"))
+	if err := c.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(srv.batches) != 1 || len(srv.batches[0]) != 4 {
+		t.Fatalf("server got %v; logs %v", srv.batches, l.records)
+	}
+	for i, want := range []struct {
+		kind    string
+		passive *commonv1.PropertyValue
+		custom  string
+	}{
+		{"sync_done", commonv1.PropertyValue_builder{BoolValue: proto.Bool(true)}.Build(), "plan"},
+		{"purchase", commonv1.PropertyValue_builder{BoolValue: proto.Bool(false)}.Build(), "amount"},
+		{"purchase", commonv1.PropertyValue_builder{BoolValue: proto.Bool(true)}.Build(), "amount"},
+		{"my.custom", nil, "plan"},
+	} {
+		ev := srv.batches[0][i]
+		custom := strings.Join(slices.Sorted(maps.Keys(ev.GetCustomProperties())), ",")
+		if ev.GetKind() != want.kind || !proto.Equal(ev.GetAutoProperties()["$passive"], want.passive) || custom != want.custom {
+			t.Errorf("event %d = %v, want kind %s, $passive %v and the custom property %s", i, ev, want.kind, want.passive, want.custom)
 		}
 	}
 }
