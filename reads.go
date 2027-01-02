@@ -2,6 +2,7 @@ package pug
 
 import (
 	"context"
+	"fmt"
 	"iter"
 
 	"connectrpc.com/connect"
@@ -42,6 +43,9 @@ func (p *ProfilesClient) Delete(ctx context.Context, id string) (*profilesv1.Del
 // every profile. req's page_size and page_token are ignored. An error ends the iteration. The
 // whole iteration runs under one request, so without a deadline on ctx it is bounded by
 // [Options.Timeout].
+//
+// A server too old for funnel_condition or path_condition would list everybody, so with one of
+// them List yields an error there instead of the first profile.
 func (p *ProfilesClient) List(ctx context.Context, req *profilesv1.ListRequest) iter.Seq2[*profilesv1.Profile, error] {
 	return func(yield func(*profilesv1.Profile, error) bool) {
 		ctx, cancel := p.c.withTimeout(ctx)
@@ -57,7 +61,13 @@ func (p *ProfilesClient) List(ctx context.Context, req *profilesv1.ListRequest) 
 			return
 		}
 		defer stream.Close()
-		for stream.Receive() {
+		more := stream.Receive()
+		// Without any page, Msg is an empty one.
+		if err := ignoredCondition(all, stream.Msg()); err != nil && stream.Err() == nil {
+			yield(nil, err)
+			return
+		}
+		for ; more; more = stream.Receive() {
 			for _, profile := range stream.Msg().GetProfiles() {
 				if !yield(profile, nil) {
 					return
@@ -68,6 +78,22 @@ func (p *ProfilesClient) List(ctx context.Context, req *profilesv1.ListRequest) 
 			yield(nil, toError(err))
 		}
 	}
+}
+
+// ignoredCondition returns an error when the server ignored a condition of req. Older servers do,
+// and all that tells them apart is the first page: one that knows the condition sends its counts
+// there, even when there is nobody to list.
+func ignoredCondition(req *profilesv1.ListRequest, first *profilesv1.ListResponse) error {
+	var condition, since string
+	switch {
+	case req.HasFunnelCondition() && !first.HasFunnelCounts():
+		condition, since = "funnel_condition", "v0.0.123"
+	case req.HasPathCondition() && !first.HasPathCounts():
+		condition, since = "path_condition", "v0.0.124"
+	default:
+		return nil
+	}
+	return &Error{Message: fmt.Sprintf("this Pug server doesn't know %s and would list everybody: update it to %s or later", condition, since)}
 }
 
 // ActivityClient reads raw events and per-profile activity. Reads leave out traffic tagged as

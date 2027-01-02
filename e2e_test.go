@@ -45,7 +45,7 @@ type pugServer struct {
 	// refuseKind makes BatchCreate refuse the events of this kind and keep the rest, as the
 	// server does with an invalid event.
 	refuseKind string
-	listPages  [][]*profilesv1.Profile
+	listPages  []*profilesv1.ListResponse
 	listErr    error
 	statsDelay time.Duration
 	lastGet    *profilesv1.GetByExternalIdRequest
@@ -138,7 +138,7 @@ func (s *pugServer) List(_ context.Context, req *connect.Request[profilesv1.List
 	pages, listErr := s.listPages, s.listErr
 	s.mu.Unlock()
 	for _, page := range pages {
-		if err := stream.Send(profilesv1.ListResponse_builder{Profiles: page}.Build()); err != nil {
+		if err := stream.Send(page); err != nil {
 			return err
 		}
 	}
@@ -383,31 +383,31 @@ func TestE2EReadErrors(t *testing.T) {
 	}
 }
 
-func profileIDs(t *testing.T, seq func(func(*profilesv1.Profile, error) bool), limit int) ([]string, error) {
+func profileIDs(t *testing.T, seq func(func(*profilesv1.Profile, error) bool), limit int) (got []string, listErr error) {
 	t.Helper()
-	var got []string
 	for p, err := range seq {
 		if err != nil {
-			return got, err
+			listErr = err
+			continue // The error has to end the iteration by itself.
 		}
 		got = append(got, p.GetId())
 		if len(got) == limit {
 			break
 		}
 	}
-	return got, nil
+	return got, listErr
 }
 
-func page(ids ...string) []*profilesv1.Profile {
+func page(ids ...string) *profilesv1.ListResponse {
 	out := make([]*profilesv1.Profile, len(ids))
 	for i, id := range ids {
 		out[i] = profilesv1.Profile_builder{Id: proto.String(id)}.Build()
 	}
-	return out
+	return profilesv1.ListResponse_builder{Profiles: out}.Build()
 }
 
 func TestE2EListPaginates(t *testing.T) {
-	srv := &pugServer{listPages: [][]*profilesv1.Profile{page("p1", "p2"), page("p3")}}
+	srv := &pugServer{listPages: []*profilesv1.ListResponse{page("p1", "p2"), page("p3")}}
 	c, _ := startServer(t, srv, Options{})
 	got, err := profileIDs(t, c.Profiles.List(t.Context(), nil), 0)
 	if err != nil || len(got) != 3 || got[2] != "p3" {
@@ -423,7 +423,7 @@ func TestE2EListPaginates(t *testing.T) {
 }
 
 func TestE2EListReadsEveryPageDespitePageSize(t *testing.T) {
-	srv := &pugServer{listPages: [][]*profilesv1.Profile{page("p1"), page("p2")}}
+	srv := &pugServer{listPages: []*profilesv1.ListResponse{page("p1"), page("p2")}}
 	c, _ := startServer(t, srv, Options{})
 	req := profilesv1.ListRequest_builder{IncludeBots: proto.Bool(true), PageSize: proto.Int32(1), PageToken: proto.String("t")}.Build()
 	got, err := profileIDs(t, c.Profiles.List(t.Context(), req), 0)
@@ -438,8 +438,62 @@ func TestE2EListReadsEveryPageDespitePageSize(t *testing.T) {
 	}
 }
 
+// A server from before funnel_condition or path_condition ignores it and lists everybody. One
+// that knows it sends its counts with the first page, even when there is nobody to list.
+func TestE2EListByCondition(t *testing.T) {
+	funnel := profilesv1.ListRequest_builder{FunnelCondition: &profilesv1.ProfileListFunnelCondition{}}.Build()
+	path := profilesv1.ListRequest_builder{PathCondition: &profilesv1.ProfileListPathCondition{}}.Build()
+	funnelPage := func(ids ...string) *profilesv1.ListResponse {
+		p := page(ids...)
+		p.SetFunnelCounts(&profilesv1.ProfileListFunnelCounts{})
+		return p
+	}
+	pathPage := func(ids ...string) *profilesv1.ListResponse {
+		p := page(ids...)
+		p.SetPathCounts(&profilesv1.ProfileListPathCounts{})
+		return p
+	}
+	const (
+		noFunnel = "pug: this Pug server doesn't know funnel_condition and would list everybody: update it to v0.0.123 or later"
+		noPath   = "pug: this Pug server doesn't know path_condition and would list everybody: update it to v0.0.124 or later"
+	)
+	refused := connect.NewError(connect.CodeInvalidArgument, errors.New("no such step"))
+	for _, tt := range []struct {
+		name    string
+		req     *profilesv1.ListRequest
+		pages   []*profilesv1.ListResponse
+		listErr error
+		want    []string
+		wantErr string
+	}{
+		{name: "funnel, too old, everybody", req: funnel, pages: []*profilesv1.ListResponse{page("p1"), page("p2")}, wantErr: noFunnel},
+		{name: "funnel, too old, nobody", req: funnel, wantErr: noFunnel},
+		{name: "funnel, nobody", req: funnel, pages: []*profilesv1.ListResponse{funnelPage()}},
+		{name: "funnel, two pages", req: funnel, pages: []*profilesv1.ListResponse{funnelPage("p1"), page("p2")}, want: []string{"p1", "p2"}},
+		{name: "funnel, refused", req: funnel, listErr: refused, wantErr: "pug: invalid_argument: no such step"},
+		{name: "path, too old, everybody", req: path, pages: []*profilesv1.ListResponse{page("p1"), page("p2")}, wantErr: noPath},
+		{name: "path, too old, nobody", req: path, wantErr: noPath},
+		{name: "path, nobody", req: path, pages: []*profilesv1.ListResponse{pathPage()}},
+		{name: "path, two pages", req: path, pages: []*profilesv1.ListResponse{pathPage("p1"), page("p2")}, want: []string{"p1", "p2"}},
+		{name: "path, refused", req: path, listErr: refused, wantErr: "pug: invalid_argument: no such step"},
+		{name: "no condition, nobody"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := startServer(t, &pugServer{listPages: tt.pages, listErr: tt.listErr}, Options{})
+			got, err := profileIDs(t, c.Profiles.List(t.Context(), tt.req), 0)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("List = %v, want %v", got, tt.want)
+			}
+			var perr *Error
+			if tt.wantErr == "" && err != nil || tt.wantErr != "" && (!errors.As(err, &perr) || perr.Error() != tt.wantErr) {
+				t.Errorf("List error = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestE2EListSurfacesStreamErrors(t *testing.T) {
-	srv := &pugServer{listPages: [][]*profilesv1.Profile{page("p1")}, listErr: connect.NewError(connect.CodePermissionDenied, errors.New("denied"))}
+	srv := &pugServer{listPages: []*profilesv1.ListResponse{page("p1")}, listErr: connect.NewError(connect.CodePermissionDenied, errors.New("denied"))}
 	c, _ := startServer(t, srv, Options{})
 	got, err := profileIDs(t, c.Profiles.List(t.Context(), nil), 0)
 	var perr *Error
