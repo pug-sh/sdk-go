@@ -58,21 +58,30 @@ type ProfilesServiceClient interface {
 	// linked to a user returns that user's profile. If an id matches more than
 	// one profile, the pug profile id is used first, then the linked anonymous
 	// id, then the external_id.
+	// In the activity summary, last_seen is when the person was last there. Events
+	// that can come while they aren't, such as a push that arrives or a renewed
+	// subscription, are passive: they don't move it, and last_passive_event_time
+	// is the time of the last one.
 	// Traffic tagged as a bot at ingest is excluded from the activity summary
 	// unless include_bots is true.
 	Get(context.Context, *connect.Request[v1.GetRequest]) (*connect.Response[v1.GetResponse], error)
 	// GetByExternalId returns a single user profile looked up by the external_id your
 	// application assigned to its end user, rather than by pug's internal profile id.
+	// In the activity summary, last_seen leaves out passive events, which can come
+	// while the person isn't there, and last_passive_event_time is the time of the
+	// last one.
 	// Traffic tagged as a bot at ingest is excluded from the activity summary
 	// unless include_bots is true.
 	GetByExternalId(context.Context, *connect.Request[v1.GetByExternalIdRequest]) (*connect.Response[v1.GetByExternalIdResponse], error)
 	// List streams the project's user profiles, one page per message: every page,
 	// or a single page when page_size is set. It sends no message when no one
-	// matches. Server-streaming, so it is not exposed as an MCP tool. Derived
-	// anonymous persons whose traffic is all bot-tagged are omitted unless
-	// include_bots is true; an identified profile is always listed, with
-	// bot-tagged events left out of its activity summary. With event_condition
-	// it lists only the people who did an event in a time range.
+	// matches, except with funnel_condition or path_condition. Server-streaming,
+	// so it is not exposed as an MCP tool. Derived anonymous persons whose traffic
+	// is all bot-tagged are omitted unless include_bots is true; an identified
+	// profile is always listed, with bot-tagged events left out of its activity
+	// summary. With event_condition it lists only the people who did an event in a
+	// time range, with funnel_condition only those a funnel counts at some of its
+	// steps, and with path_condition only those a user flow counts at a node.
 	List(context.Context, *connect.Request[v1.ListRequest]) (*connect.ServerStreamForClient[v1.ListResponse], error)
 	// Delete erases a data subject identified by profile id. Like
 	// DeleteDataSubject, it enqueues asynchronous hard erasure of the subject's
@@ -189,21 +198,30 @@ type ProfilesServiceHandler interface {
 	// linked to a user returns that user's profile. If an id matches more than
 	// one profile, the pug profile id is used first, then the linked anonymous
 	// id, then the external_id.
+	// In the activity summary, last_seen is when the person was last there. Events
+	// that can come while they aren't, such as a push that arrives or a renewed
+	// subscription, are passive: they don't move it, and last_passive_event_time
+	// is the time of the last one.
 	// Traffic tagged as a bot at ingest is excluded from the activity summary
 	// unless include_bots is true.
 	Get(context.Context, *connect.Request[v1.GetRequest]) (*connect.Response[v1.GetResponse], error)
 	// GetByExternalId returns a single user profile looked up by the external_id your
 	// application assigned to its end user, rather than by pug's internal profile id.
+	// In the activity summary, last_seen leaves out passive events, which can come
+	// while the person isn't there, and last_passive_event_time is the time of the
+	// last one.
 	// Traffic tagged as a bot at ingest is excluded from the activity summary
 	// unless include_bots is true.
 	GetByExternalId(context.Context, *connect.Request[v1.GetByExternalIdRequest]) (*connect.Response[v1.GetByExternalIdResponse], error)
 	// List streams the project's user profiles, one page per message: every page,
 	// or a single page when page_size is set. It sends no message when no one
-	// matches. Server-streaming, so it is not exposed as an MCP tool. Derived
-	// anonymous persons whose traffic is all bot-tagged are omitted unless
-	// include_bots is true; an identified profile is always listed, with
-	// bot-tagged events left out of its activity summary. With event_condition
-	// it lists only the people who did an event in a time range.
+	// matches, except with funnel_condition or path_condition. Server-streaming,
+	// so it is not exposed as an MCP tool. Derived anonymous persons whose traffic
+	// is all bot-tagged are omitted unless include_bots is true; an identified
+	// profile is always listed, with bot-tagged events left out of its activity
+	// summary. With event_condition it lists only the people who did an event in a
+	// time range, with funnel_condition only those a funnel counts at some of its
+	// steps, and with path_condition only those a user flow counts at a node.
 	List(context.Context, *connect.Request[v1.ListRequest], *connect.ServerStream[v1.ListResponse]) error
 	// Delete erases a data subject identified by profile id. Like
 	// DeleteDataSubject, it enqueues asynchronous hard erasure of the subject's
