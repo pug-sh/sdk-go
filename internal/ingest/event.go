@@ -29,6 +29,12 @@ const (
 	libName  = "sdk-go"
 	platform = "server"
 
+	// Names with this prefix are auto-properties: an event with one among its custom properties
+	// fails validation. An app may set only passiveKey, for an event that comes while the person
+	// isn't there.
+	reservedPrefix = "$"
+	passiveKey     = "$passive"
+
 	// PropertyValue.string_value is capped at 1024 code points. A UTF-8 byte count is always
 	// at least the code-point count, so a 1024-byte cap is stricter, never looser.
 	maxStringBytes = 1024
@@ -98,7 +104,7 @@ func (b Builder) Build(kind, distinctID string, props Properties, o Options) *ev
 	} else {
 		customProperties(log, kind, props, custom)
 	}
-	return b.newEvent(kind, distinctID, source, custom, o)
+	return b.newEvent(kind, distinctID, source, props, custom, o)
 }
 
 // BuildWellKnown is Build for TrackWellKnown's typed properties message, whose kind the
@@ -120,10 +126,10 @@ func (b Builder) BuildWellKnown(kind, distinctID string, msg protoreflect.Messag
 		rest[k] = v
 	}
 	customProperties(log, kind, rest, custom)
-	return b.newEvent(kind, distinctID, "well-known", custom, o)
+	return b.newEvent(kind, distinctID, "well-known", extras, custom, o)
 }
 
-func (b Builder) newEvent(kind, distinctID, source string, custom map[string]*commonv1.PropertyValue, o Options) *eventsv1.Event {
+func (b Builder) newEvent(kind, distinctID, source string, props Properties, custom map[string]*commonv1.PropertyValue, o Options) *eventsv1.Event {
 	log := b.Log
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -136,6 +142,7 @@ func (b Builder) newEvent(kind, distinctID, source string, custom map[string]*co
 		"$platform":   stringValue(log, platform),
 	}
 	locationProperties(log, kind, o.Location, auto)
+	reservedProperties(log, kind, props, auto)
 	session := b.SessionID
 	if o.SessionID != "" {
 		if validSessionID(o.SessionID) {
@@ -460,8 +467,12 @@ func wholeFloat(kind protoreflect.Kind, f float64) (*big.Int, error) {
 	return big.NewInt(int64(f)), nil
 }
 
+// customProperties leaves the reserved names to reservedProperties.
 func customProperties(log Logger, kind string, props Properties, out map[string]*commonv1.PropertyValue) {
 	for k, v := range props {
+		if strings.HasPrefix(k, reservedPrefix) {
+			continue
+		}
 		pv, err := customValue(log, v)
 		if err != nil {
 			log.Warn("property not representable; skipping", "kind", kind, "property", k, "type", fmt.Sprintf("%T", v), "err", err)
@@ -469,6 +480,25 @@ func customProperties(log Logger, kind string, props Properties, out map[string]
 		}
 		if pv != nil {
 			out[strings.ToValidUTF8(k, "\uFFFD")] = pv
+		}
+	}
+}
+
+// reservedProperties adds the app's $passive, and drops its other reserved names.
+func reservedProperties(log Logger, kind string, props Properties, out map[string]*commonv1.PropertyValue) {
+	for k, v := range props {
+		if !strings.HasPrefix(k, reservedPrefix) {
+			continue
+		}
+		rv, ok := indirect(v)
+		switch {
+		case !ok:
+		case k != passiveKey:
+			log.Warn("property dropped: keys starting with '$' are reserved", "kind", kind, "property", k)
+		case rv.Kind() != reflect.Bool:
+			log.Warn("property dropped: expected true or false", "kind", kind, "property", k, "type", fmt.Sprintf("%T", v))
+		default:
+			out[k] = boolValue(rv.Bool())
 		}
 	}
 }

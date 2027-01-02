@@ -157,9 +157,94 @@ func TestNonUUIDSessionIDKeepsTheDefault(t *testing.T) {
 	}
 }
 
-func TestDollarPrefixedCustomKeyDropsTheEvent(t *testing.T) {
-	if ev, _ := track(t, "my.custom", Properties{"$plan": "pro"}); ev != nil {
-		t.Fatal("want the event dropped")
+// The ways an app's own property names get into an event. Those starting with "$" are
+// auto-properties: an event with one among its custom properties fails validation.
+var ways = map[string]func(Builder, Properties) *eventsv1.Event{
+	"my.custom": func(b Builder, props Properties) *eventsv1.Event {
+		return b.Build("my.custom", "user_1", props, Options{})
+	},
+	"purchase": func(b Builder, props Properties) *eventsv1.Event {
+		return b.Build("purchase", "user_1", props, Options{})
+	},
+	"purchase, typed": func(b Builder, props Properties) *eventsv1.Event {
+		msg := commoneventsv1.PurchaseProperties_builder{}.Build()
+		return b.BuildWellKnown("purchase", "user_1", msg.ProtoReflect(), props, Options{})
+	},
+}
+
+type namedBool bool
+
+func TestPassiveIsSentAsABoolAutoProperty(t *testing.T) {
+	yes := true
+	for way, build := range ways {
+		for _, tc := range []struct {
+			mark any
+			want bool
+		}{{true, true}, {false, false}, {&yes, true}, {namedBool(false), false}} {
+			l, log := newLogs()
+			props := Properties{"$passive": tc.mark, "plan": "pro"}
+			ev := build(testBuilder(log), props)
+			if pv := ev.GetAutoProperties()["$passive"]; !pv.HasBoolValue() || pv.GetBoolValue() != tc.want {
+				t.Errorf("%s, %T %v: $passive = %v, want the bool %t; logs %v", way, tc.mark, tc.mark, pv, tc.want, l.records)
+			}
+			if got := keys(ev.GetCustomProperties()); !slices.Equal(got, []string{"plan"}) {
+				t.Errorf("%s, %T %v: custom properties = %v", way, tc.mark, tc.mark, got)
+			}
+			if w := l.warns(); len(w) != 0 {
+				t.Errorf("%s, %T %v: warnings = %v", way, tc.mark, tc.mark, w)
+			}
+			if len(props) != 2 {
+				t.Errorf("%s: the caller's properties became %v", way, props)
+			}
+		}
+	}
+}
+
+func TestReservedNamesAreDroppedAndTheEventKept(t *testing.T) {
+	for way, build := range ways {
+		for _, tc := range []struct {
+			name  string
+			value any
+			attrs map[string]any
+			msg   string
+		}{
+			{"$passive", "true", map[string]any{"type": "string"}, "property dropped: expected true or false"},
+			{"$passive", 1, map[string]any{"type": "int"}, "property dropped: expected true or false"},
+			{"$Passive", true, nil, "property dropped: keys starting with '$' are reserved"},
+			{"$plan", "pro", nil, "property dropped: keys starting with '$' are reserved"},
+			{"$lib", "app", nil, "property dropped: keys starting with '$' are reserved"},
+		} {
+			l, log := newLogs()
+			ev := build(testBuilder(log), Properties{tc.name: tc.value, "plan": "pro"})
+			if got := keys(ev.GetAutoProperties()); !slices.Equal(got, []string{"$lib", "$platform", "$sdkVersion"}) {
+				t.Errorf("%s, %s: auto properties = %v; logs %v", way, tc.name, got, l.records)
+				continue
+			}
+			if got := strOf(t, ev.GetAutoProperties()["$lib"]); got != libName {
+				t.Errorf("%s, %s: $lib = %q", way, tc.name, got)
+			}
+			if got := keys(ev.GetCustomProperties()); !slices.Equal(got, []string{"plan"}) {
+				t.Errorf("%s, %s: custom properties = %v", way, tc.name, got)
+			}
+			want := map[string]any{"kind": ev.GetKind(), "property": tc.name}
+			maps.Copy(want, tc.attrs)
+			if w := l.warns(); len(w) != 1 || !strings.HasSuffix(w[0].msg, tc.msg) || !maps.Equal(w[0].attrs, want) {
+				t.Errorf("%s, %s: warnings = %v, want %q %v", way, tc.name, w, tc.msg, want)
+			}
+		}
+	}
+}
+
+func TestReservedNamesHoldingNothingAreSkippedSilently(t *testing.T) {
+	for way, build := range ways {
+		l, log := newLogs()
+		ev := build(testBuilder(log), Properties{"$passive": (*bool)(nil), "$plan": nil, "plan": "pro"})
+		if got := keys(ev.GetAutoProperties()); !slices.Equal(got, []string{"$lib", "$platform", "$sdkVersion"}) {
+			t.Errorf("%s: auto properties = %v; logs %v", way, got, l.records)
+		}
+		if w := l.warns(); len(w) != 0 {
+			t.Errorf("%s: warnings = %v", way, w)
+		}
 	}
 }
 

@@ -278,16 +278,14 @@ func TestTrackNeverSendsTheAppsLibOrSDKVersion(t *testing.T) {
 		c.TrackWellKnown("user_1", purchase, String(key, "app"))
 	}
 	_ = c.Flush(t.Context())
-	for _, r := range l.at(slog.LevelError) {
-		if v, _ := r.attrs["violations"].(string); !strings.Contains(v, "must not start with '$'") {
-			t.Errorf("log = %v", r)
+	sent := events.sent()
+	if len(sent) != 6 {
+		t.Fatalf("sent %d events, want 6; logs %v", len(sent), l.records)
+	}
+	for i, ev := range sent {
+		if ap := ev.GetAutoProperties(); ap["$lib"].GetStringValue() != "sdk-go" || ap["$sdkVersion"].GetStringValue() != Version {
+			t.Errorf("event %d: auto properties = %v", i, ap)
 		}
-	}
-	if n := len(l.at(slog.LevelError)); n != 6 {
-		t.Errorf("logged %d errors, want 6: %v", n, l.records)
-	}
-	if sent := events.sent(); len(sent) != 0 {
-		t.Errorf("sent %v", sent)
 	}
 }
 
