@@ -144,6 +144,13 @@ Properties and traits are typed fields, passed in the same list as the call's op
 | `pug.Duration(key, v)`               | duration (see below)            | string, e.g. `"1.5s"` |
 | `pug.Any(key, v)`                    | mapped by Go type (table below) | JSON                  |
 
+`pug.Bool("$passive", true)` marks an event that comes while the person isn't there, such as a
+nightly sync that finishes: it counts neither as a visit nor for when they were last seen. Pug
+knows which well-known events are like this, such as `payment_failed`; `false` makes one of them
+count. An older self-hosted server takes the event too, but counts it as activity. Any other
+property whose name starts with `$`, or a `$passive` that isn't `true` or `false`, is dropped with
+a warning, and the event is sent without it.
+
 When keys are only known at run time, pass a `pug.Properties` map to `Track` or a `pug.Traits` map
 to `Identify`; maps and fields mix freely, and a key set twice in one call takes the later value.
 
